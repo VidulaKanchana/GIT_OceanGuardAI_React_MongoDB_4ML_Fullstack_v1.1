@@ -7,6 +7,9 @@ component_*/data/raw/*.zip
 component_*/data/raw/*.tar.gz
 component_*/data/raw/*.pdf
 
+# Large processed datasets (>100 MB GitHub limit)
+component_2_fish_abundance/data/processed/pfz_ocean_ml_ready.parquet
+
 # Environment & secrets
 .env
 .env.local
