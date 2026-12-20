@@ -740,6 +740,110 @@ body {
   overflow-y: auto;
 }
 
+/* C1 Boat Chips & Responsive Map/Warning Order */
+.c1-boat-chips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.c1-boat-chip {
+  border: 1.5px solid #d8e3ee;
+  background: #ffffff;
+  color: #071e35;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 7px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: center;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.c1-boat-chip.active {
+  border-color: #1c7ed6;
+  background: #1c7ed6;
+  color: #ffffff;
+}
+
+.c1-safety-map {
+  height: 235px;
+  min-height: 235px;
+}
+
+/* Mobile-only ordering: Warning FIRST, Map SECOND, compact sizes */
+@media (max-width: 899px) {
+  .c1-warn-order {
+    order: 1;
+  }
+
+  .c1-map-order {
+    order: 2;
+  }
+
+  .c1-safety-map {
+    height: 175px;
+    min-height: 175px;
+  }
+
+  .risk-banner {
+    padding: 15px 14px !important;
+    border-radius: 18px;
+  }
+
+  .risk-banner svg {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* Extra-compact top navbar & boat chips on narrow phones */
+@media (max-width: 480px) {
+  .topbar {
+    padding: 8px 10px !important;
+    gap: 6px;
+  }
+
+  .topbar svg:first-child {
+    width: 28px;
+    height: 28px;
+  }
+
+  .topbar > div:first-child > div > div:first-child {
+    font-size: 13.5px !important;
+  }
+
+  .topbar > div:first-child > div > div:last-child {
+    font-size: 10px !important;
+  }
+
+  .topbar .lang-toggle button {
+    font-size: 10px;
+    padding: 4px 7px;
+  }
+
+  .topbar > div:last-child > button {
+    width: 30px !important;
+    height: 30px !important;
+  }
+
+  .c1-boat-chips {
+    gap: 5px;
+  }
+
+  .c1-boat-chip {
+    font-size: 11px;
+    padding: 5px 4px;
+  }
+
+  .page-content {
+    padding: 12px 10px 88px;
+  }
+}
+
 /* Desktop inline navbar links (hidden on mobile) */
 .desktop-nav {
   display: none;

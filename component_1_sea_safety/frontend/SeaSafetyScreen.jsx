@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -31,6 +33,10 @@ export default function SeaSafetyScreen({
   const [coords, setCoords] = useState(null);
   const [offlineFallback, setOfflineFallback] = useState(false);
   const [selectedBoat, setSelectedBoat] = useState(user.boatType);
+
+  const mapContainerRef = useRef(null);
+  const mapRef = useRef(null);
+  const markerLayerRef = useRef(null);
 
   useEffect(() => {
     setSelectedBoat(user.boatType);
@@ -92,6 +98,81 @@ export default function SeaSafetyScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.homeHarbour, user.boatType]);
 
+  // Initialize compact Leaflet Safety Map
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+    const map = L.map(mapContainerRef.current, {
+      center: [6.4, 80.2],
+      zoom: 9,
+      zoomControl: true,
+    });
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap",
+      maxZoom: 14,
+      minZoom: 6,
+    }).addTo(map);
+    markerLayerRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // Update Ship icon, Risk circle & Wind/Wave warning overlay whenever result changes
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = markerLayerRef.current;
+    if (!map || !layer || !result) return;
+
+    layer.clearLayers();
+    const { input_lat: lat, input_lon: lon, nearest_harbour } = result.location;
+    const rLevel = (result.risk_level || "Safe").toLowerCase();
+    const color =
+      rLevel === "dangerous" ? "#dc2626" : rLevel === "caution" ? "#d97706" : "#16a34a";
+
+    const windHigh = result.weather.wind_gust_kmh >= result.limits.max_safe_wind_kmh * 0.7;
+    const waveHigh = result.weather.swh_est_m >= result.limits.max_safe_wave_m * 0.7;
+
+    // Risk aura circle around vessel
+    L.circle([lat, lon], {
+      radius: 14000,
+      color,
+      weight: 2,
+      fillColor: color,
+      fillOpacity: rLevel === "dangerous" ? 0.28 : 0.18,
+    }).addTo(layer);
+
+    // Crisp Ship SVG Marker Icon
+    const shipIcon = L.divIcon({
+      className: "og-ship-marker",
+      html: `<div style="width:38px;height:38px;border-radius:50%;background:${color};border:3px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,0.32);">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+          <path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/>
+          <path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/>
+          <path d="M12 10v4"/>
+          <path d="M12 2v3"/>
+        </svg>
+      </div>`,
+      iconSize: [38, 38],
+      iconAnchor: [19, 19],
+    });
+
+    const popupHtml = `
+      <div style="font-size:12px;line-height:1.45;">
+        <strong>${result.boat_type} · ${nearest_harbour}</strong><br/>
+        Status: <b style="color:${color}">${result.risk_level}</b> (${result.confidence_pct}%)<br/>
+        Wind: <b>${result.weather.wind_gust_kmh} km/h</b> ${windHigh ? "⚠️" : "✅"}<br/>
+        Wave (Hs): <b>${result.weather.swh_est_m} m</b> ${waveHigh ? "⚠️" : "✅"}
+      </div>
+    `;
+    L.marker([lat, lon], { icon: shipIcon }).bindPopup(popupHtml).addTo(layer);
+
+    map.setView([lat, lon], 9, { animate: true });
+  }, [result]);
+
   const riskKey = (result?.risk_level || "Safe").toLowerCase();
   const riskLabel =
     riskKey === "dangerous" ? t.dangerous : riskKey === "caution" ? t.caution : t.safe;
@@ -118,7 +199,7 @@ export default function SeaSafetyScreen({
       </div>
 
       {/* Boat Quick Switch Chips */}
-      <div style={{ display: "flex", gap: 6, marginBottom: 12, overflowX: "auto" }}>
+      <div className="c1-boat-chips">
         {["IMUL", "DAY-B", "OFRP", "MTRB"].map((code) => (
           <button
             key={code}
@@ -126,18 +207,7 @@ export default function SeaSafetyScreen({
               setSelectedBoat(code);
               runCheck(coords, code);
             }}
-            style={{
-              border: "1.5px solid",
-              borderColor: selectedBoat === code ? "#1c7ed6" : "#d8e3ee",
-              background: selectedBoat === code ? "#1c7ed6" : "#fff",
-              color: selectedBoat === code ? "#fff" : "#071e35",
-              fontWeight: 700,
-              fontSize: 12,
-              padding: "7px 14px",
-              borderRadius: 999,
-              cursor: "pointer",
-              whiteSpace: "nowrap",
-            }}
+            className={`c1-boat-chip ${selectedBoat === code ? "active" : ""}`}
           >
             {code}
           </button>
@@ -150,22 +220,114 @@ export default function SeaSafetyScreen({
         </div>
       )}
 
-      {/* Responsive Desktop 2-Column Dashboard Grid */}
-      <div className="c1-dashboard-grid">
-        {/* Left Column: Risk Banner + Check Now */}
-        <div className="c1-col-left">
+      {/* Responsive Dashboard Grid: Mobile = Warning first, Map second | Desktop = Map Left, Warning Right */}
+      <div className="c1-dashboard-grid c1-top-grid" style={{ alignItems: "stretch" }}>
+        {/* Map Card (Top-Left on Desktop, 2nd on Mobile) */}
+        <div className="c1-col-left c1-map-order" style={{ display: "flex", flexDirection: "column" }}>
+          <div className="card c1-map-card" style={{ padding: 12, marginBottom: 0, flex: 1, display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <span style={{ fontSize: 13.5, fontWeight: 800, color: "#07345e" }}>
+                <MapPin size={14} style={{ verticalAlign: "-2px", marginRight: 4 }} color="#0e6bb3" />
+                {lang === "si" ? "ඔබගේ ස්ථානය සහ මුහුදු අවදානම" : "Vessel Location & Risk Map"}
+              </span>
+              {result && (
+                <span style={{ fontSize: 11, fontWeight: 700, color: "#52637a" }}>
+                  {result.location.input_lat.toFixed(2)}°N, {result.location.input_lon.toFixed(2)}°E
+                </span>
+              )}
+            </div>
+
+            <div style={{ position: "relative", flex: 1, display: "flex" }}>
+              <div
+                ref={mapContainerRef}
+                className="c1-safety-map"
+                style={{
+                  width: "100%",
+                  borderRadius: 14,
+                  overflow: "hidden",
+                  border: "1px solid #d8e3ee",
+                  zIndex: 1,
+                  flex: 1,
+                }}
+              />
+
+              {/* Live Wind & Wave Overlay Pills */}
+              {result && (
+                <div
+                  style={{
+                    position: "absolute",
+                    bottom: 8,
+                    left: 8,
+                    right: 8,
+                    display: "flex",
+                    gap: 6,
+                    flexWrap: "wrap",
+                    zIndex: 500,
+                    pointerEvents: "none",
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "4px 9px",
+                      borderRadius: 99,
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: "#fff",
+                      background:
+                        result.weather.wind_gust_kmh >= result.limits.max_safe_wind_kmh
+                          ? "#dc2626"
+                          : result.weather.wind_gust_kmh >= result.limits.max_safe_wind_kmh * 0.7
+                          ? "#d97706"
+                          : "#0e6bb3",
+                      boxShadow: "0 2px 8px rgba(0,0,0,0.28)",
+                    }}
+                  >
+                    <Wind size={12} /> {result.weather.wind_gust_kmh} km/h
+                  </span>
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "4px 9px",
+                      borderRadius: 99,
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: "#fff",
+                      background:
+                        result.weather.swh_est_m >= result.limits.max_safe_wave_m
+                          ? "#dc2626"
+                          : result.weather.swh_est_m >= result.limits.max_safe_wave_m * 0.7
+                          ? "#d97706"
+                          : "#0ea5a4",
+                      boxShadow: "0 2px 8px rgba(0,0,0,0.28)",
+                    }}
+                  >
+                    <Waves size={12} /> Hs {result.weather.swh_est_m} m
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Warning / Risk Status Box (Top-Right on Desktop, 1st on Mobile) */}
+        <div className="c1-col-right c1-warn-order" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <motion.div
             key={`${riskKey}-${selectedBoat}-${result?.timestamp}`}
             initial={{ scale: 0.96, opacity: 0.8 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 0.35 }}
             className={`risk-banner ${riskKey}`}
-            style={{ marginBottom: 14 }}
+            style={{ marginBottom: 0, flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}
           >
             <motion.div
               animate={riskKey === "dangerous" ? { scale: [1, 1.08, 1] } : {}}
               transition={{ duration: 1.4, repeat: Infinity }}
-              style={{ display: "inline-flex", marginBottom: 8 }}
+              style={{ display: "inline-flex", justifyContent: "center", marginBottom: 8 }}
             >
               <RiskIcon size={50} strokeWidth={2.3} />
             </motion.div>
@@ -185,14 +347,16 @@ export default function SeaSafetyScreen({
             </p>
           </motion.div>
 
-          <button className="btn-primary" onClick={() => runCheck(coords, selectedBoat)} disabled={loading} style={{ marginBottom: 14 }}>
+          <button className="btn-primary" onClick={() => runCheck(coords, selectedBoat)} disabled={loading}>
             <RefreshCw size={18} className={loading ? "spin" : ""} />
             {loading ? t.checking : t.refresh}
           </button>
         </div>
+      </div>
 
-        {/* Right Column: Marine Conditions + Recent Checks */}
-        <div className="c1-col-right">
+      {/* Bottom Row: Marine Conditions & Recent Safety Checks */}
+      <div className="c1-dashboard-grid" style={{ marginTop: 16 }}>
+        <div className="c1-col-left">
           {result && (
             <div className="card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
@@ -258,7 +422,9 @@ export default function SeaSafetyScreen({
               </div>
             </div>
           )}
+        </div>
 
+        <div className="c1-col-right">
           {/* Recent Checks from MongoDB */}
           <div className="card">
             <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 10 }}>{t.recentChecks}</h3>

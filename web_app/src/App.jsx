@@ -2,12 +2,14 @@ import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Compass, Fish, Fuel, Store, User } from "lucide-react";
 import SeaSafetyScreen from "@c1/SeaSafetyScreen";
+import FishingMapScreen from "@c2/FishingMapScreen";
 import AuthScreen from "./components/AuthScreen";
 import OceanGuardLogo from "./components/OceanGuardLogo";
 import ProfileModal from "./components/ProfileModal";
 import { translations } from "./i18n/translations";
 import {
   fetchC1Meta,
+  fetchFishingZones,
   fetchMe,
   fetchSafetyHistory,
   getCachedC1,
@@ -281,11 +283,13 @@ export default function App() {
             />
           )}
           {activeTab === "c2" && (
-            <motion.div key="c2" className="card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-              <Fish size={32} color="#0e6bb3" />
-              <h2 style={{ marginTop: 8, fontSize: 18, fontWeight: 800 }}>{t.navFishing} · {t.comingNext}</h2>
-              <p style={{ marginTop: 6, fontSize: 14, color: "#52637a" }}>{t.c2Desc}</p>
-            </motion.div>
+            <FishingMapScreen
+              key="c2"
+              user={user}
+              lang={lang}
+              t={t}
+              fetchFishingZones={fetchFishingZones}
+            />
           )}
           {activeTab === "c3" && (
             <motion.div key="c3" className="card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>

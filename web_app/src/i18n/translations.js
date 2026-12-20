@@ -48,6 +48,13 @@ export const translations = {
     boatLimit: "Safe Limit",
     recentChecks: "Recent Safety Checks",
     noHistory: "No checks yet. Tap 'Check Now'.",
+    // C2 Fishing Grounds
+    pfzTitle: "Fishing Grounds (PFZ)",
+    pfzTotal: "Zones",
+    pfzHigh: "High",
+    pfzMedium: "Medium",
+    pfzLow: "Low",
+    pfzTopZones: "Top Recommended Zones",
     // Coming soon placeholders
     comingNext: "Coming Next",
     c2Desc: "Fish abundance & PFZ fishing ground map (Model ready — connecting UI next).",
@@ -110,6 +117,13 @@ export const translations = {
     boatLimit: "ආරක්ෂිත සීමාව",
     recentChecks: "පසුගිය පරීක්ෂණ",
     noHistory: "තවම පරීක්ෂණ නැත. 'දැන් පරීක්ෂා කරන්න' ඔබන්න.",
+    // C2 Fishing Grounds
+    pfzTitle: "මාළු බහුල ප්‍රදේශ (PFZ)",
+    pfzTotal: "මුළු",
+    pfzHigh: "වැඩි",
+    pfzMedium: "මධ්‍යම",
+    pfzLow: "අඩු",
+    pfzTopZones: "හොඳම මාළු බිම්",
     // Coming soon placeholders
     comingNext: "ඊළඟට එකතු කරයි",
     c2Desc: "මාළු බහුල ප්‍රදේශ සිතියම (Model එක සූදානම් — UI ඊළඟට!).",

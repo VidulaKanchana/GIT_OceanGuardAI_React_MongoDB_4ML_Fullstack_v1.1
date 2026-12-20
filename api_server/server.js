@@ -194,6 +194,31 @@ app.get("/api/c1/history", authRequired, async (req, res) => {
   res.json({ logs });
 });
 
+// Component 2 Fishing Grounds / PFZ Zones (proxies to Python FastAPI)
+app.post("/api/c2/zones", authRequired, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const payload = {
+      boat_type: req.body.boatType || user.boatType,
+      lat: req.body.lat ?? null,
+      lon: req.body.lon ?? null,
+      harbour_name: req.body.harbourName || user.homeHarbour,
+      date: req.body.date || new Date().toISOString().slice(0, 10),
+      top_k: req.body.topK || 12,
+    };
+
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c2`, payload, { timeout: 15000 });
+    res.json(mlRes.data);
+  } catch (err) {
+    console.error("C2 zones error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({
+      error: err.response?.data?.detail || "PFZ zone prediction failed",
+    });
+  }
+});
+
 async function start() {
   try {
     await mongoose.connect(MONGO_URI);

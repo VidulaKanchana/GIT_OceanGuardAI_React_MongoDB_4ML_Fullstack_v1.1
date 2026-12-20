@@ -58,4 +58,9 @@ export function getCachedC1() {
   }
 }
 
+export async function fetchFishingZones(payload) {
+  const res = await api.post("/c2/zones", payload);
+  return res.data;
+}
+
 export default api;
