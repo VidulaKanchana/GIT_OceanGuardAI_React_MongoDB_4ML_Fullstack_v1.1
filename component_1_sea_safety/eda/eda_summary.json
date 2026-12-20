@@ -1,0 +1,47 @@
+{
+  "ocean_rows": 182820,
+  "ml_expanded_rows": 731280,
+  "date_range": [
+    "2026-01-01 07:00:00",
+    "2026-12-13 07:00:00"
+  ],
+  "key_stats": {
+    "wind_gust_kmh": {
+      "mean": 31.14,
+      "median": 31.29,
+      "max": 94.99
+    },
+    "hmax_m": {
+      "mean": 2.78,
+      "median": 2.63,
+      "max": 7.57
+    },
+    "swh_est_m": {
+      "mean": 1.49,
+      "median": 1.41,
+      "max": 4.07
+    }
+  },
+  "model_metrics": {
+    "LogisticRegression": {
+      "accuracy": 0.8847,
+      "macro_f1": 0.8523,
+      "weighted_f1": 0.8859
+    },
+    "RandomForest": {
+      "accuracy": 0.9187,
+      "macro_f1": 0.8935,
+      "weighted_f1": 0.9183
+    },
+    "XGBoost": {
+      "accuracy": 0.9163,
+      "macro_f1": 0.8923,
+      "weighted_f1": 0.9167
+    },
+    "LightGBM": {
+      "accuracy": 0.9139,
+      "macro_f1": 0.8891,
+      "weighted_f1": 0.9142
+    }
+  }
+}
