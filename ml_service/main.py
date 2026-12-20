@@ -26,9 +26,10 @@ if str(ROOT_DIR) not in sys.path:
 
 from component_1_sea_safety.backend.predict_c1 import SeaSafetyPredictor
 from component_2_fish_abundance.backend.predict_c2 import PFZPredictor
+from component_3_market_value.backend.predict_c3 import MarketValuePredictor
 
 
-app = FastAPI(title="OceanGuard AI ML Service", version="2.0.0")
+app = FastAPI(title="OceanGuard AI ML Service", version="3.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -39,11 +40,12 @@ app.add_middleware(
 
 c1_predictor: Optional[SeaSafetyPredictor] = None
 c2_predictor: Optional[PFZPredictor] = None
+c3_predictor: Optional[MarketValuePredictor] = None
 
 
 @app.on_event("startup")
 def load_models() -> None:
-    global c1_predictor, c2_predictor
+    global c1_predictor, c2_predictor, c3_predictor
     c1_predictor = SeaSafetyPredictor()
     print("[ML Service] Component 1 SeaSafetyPredictor loaded cleanly.")
     try:
@@ -51,6 +53,11 @@ def load_models() -> None:
         print("[ML Service] Component 2 PFZPredictor loaded cleanly.")
     except Exception as exc:
         print(f"[ML Service] WARN: Could not load Component 2 predictor: {exc}")
+    try:
+        c3_predictor = MarketValuePredictor()
+        print("[ML Service] Component 3 MarketValuePredictor loaded cleanly.")
+    except Exception as exc:
+        print(f"[ML Service] WARN: Could not load Component 3 predictor: {exc}")
 
 
 class C1PredictRequest(BaseModel):
@@ -68,8 +75,49 @@ def health() -> dict:
         "models_loaded": {
             "component_1_sea_safety": c1_predictor is not None,
             "component_2_fish_abundance": c2_predictor is not None,
+            "component_3_market_value": c3_predictor is not None,
         },
     }
+
+
+@app.get("/meta/c3")
+def c3_metadata() -> dict:
+    if c3_predictor is None:
+        raise HTTPException(status_code=503, detail="Component 3 models not loaded.")
+    return c3_predictor.get_metadata()
+
+
+@app.get("/prices/c3")
+def c3_today_prices(harbour_name: Optional[str] = None) -> dict:
+    if c3_predictor is None:
+        raise HTTPException(status_code=503, detail="Component 3 models not loaded.")
+    return c3_predictor.get_today_prices(harbour_name=harbour_name)
+
+
+class C3PredictRequest(BaseModel):
+    species: str = Field(..., examples=["Kelawalla"])
+    catch_weight_kg: float = Field(..., gt=0, examples=[120])
+    storage_mode: str = Field(default="Proper_Crushed_Ice_0C")
+    hours_since_landing: float = Field(default=6.0, ge=0, le=300)
+    harbour_name: Optional[str] = Field(default=None, examples=["Galle Fisheries Harbour"])
+
+
+@app.post("/predict/c3")
+def predict_c3(req: C3PredictRequest) -> dict:
+    if c3_predictor is None:
+        raise HTTPException(status_code=503, detail="Component 3 models not loaded.")
+    try:
+        return c3_predictor.predict(
+            species=req.species,
+            catch_weight_kg=req.catch_weight_kg,
+            storage_mode=req.storage_mode,
+            hours_since_landing=req.hours_since_landing,
+            harbour_name=req.harbour_name,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"C3 prediction error: {exc}")
 
 
 class C2PredictRequest(BaseModel):

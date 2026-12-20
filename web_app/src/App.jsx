@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Compass, Fish, Fuel, Store, User } from "lucide-react";
 import SeaSafetyScreen from "@c1/SeaSafetyScreen";
 import FishingMapScreen from "@c2/FishingMapScreen";
+import MarketValueScreen from "@c3/MarketValueScreen";
 import AuthScreen from "./components/AuthScreen";
 import OceanGuardLogo from "./components/OceanGuardLogo";
 import ProfileModal from "./components/ProfileModal";
@@ -12,7 +13,9 @@ import {
   fetchFishingZones,
   fetchMe,
   fetchSafetyHistory,
+  fetchTodayPrices,
   getCachedC1,
+  predictMarketValue,
   predictSeaSafety,
 } from "./services/api";
 
@@ -240,6 +243,31 @@ export default function App() {
           </button>
         </nav>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {/* Global Boat Type Dropdown (Top-Right across all pages) */}
+          <select
+            aria-label="Boat type"
+            value={user.boatType}
+            onChange={(e) => setUser((prev) => ({ ...prev, boatType: e.target.value }))}
+            style={{
+              background: "rgba(255,255,255,0.18)",
+              color: "#ffffff",
+              border: "1px solid rgba(255,255,255,0.35)",
+              borderRadius: 10,
+              padding: "5px 8px",
+              fontSize: 12,
+              fontWeight: 700,
+              fontFamily: "inherit",
+              cursor: "pointer",
+              outline: "none",
+            }}
+          >
+            {["IMUL", "DAY-B", "OFRP", "MTRB"].map((code) => (
+              <option key={code} value={code} style={{ color: "#071e35", background: "#ffffff" }}>
+                {code}
+              </option>
+            ))}
+          </select>
+
           <div className="lang-toggle">
             <button type="button" className={lang === "si" ? "active" : ""} onClick={() => updateLang("si")}>
               සිං
@@ -292,11 +320,14 @@ export default function App() {
             />
           )}
           {activeTab === "c3" && (
-            <motion.div key="c3" className="card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-              <Store size={32} color="#0e6bb3" />
-              <h2 style={{ marginTop: 8, fontSize: 18, fontWeight: 800 }}>{t.navMarket} · {t.comingNext}</h2>
-              <p style={{ marginTop: 6, fontSize: 14, color: "#52637a" }}>{t.c3Desc}</p>
-            </motion.div>
+            <MarketValueScreen
+              key="c3"
+              user={user}
+              lang={lang}
+              t={t}
+              predictMarketValue={predictMarketValue}
+              fetchTodayPrices={fetchTodayPrices}
+            />
           )}
           {activeTab === "c4" && (
             <motion.div key="c4" className="card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>

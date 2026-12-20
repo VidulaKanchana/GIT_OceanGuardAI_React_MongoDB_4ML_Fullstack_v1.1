@@ -219,6 +219,57 @@ app.post("/api/c2/zones", authRequired, async (req, res) => {
   }
 });
 
+// Component 3 Metadata (species & storage modes)
+app.get("/api/c3/meta", async (_req, res) => {
+  try {
+    const r = await axios.get(`${ML_SERVICE_URL}/meta/c3`, { timeout: 5000 });
+    res.json(r.data);
+  } catch (err) {
+    console.error("C3 meta error:", err.message);
+    res.status(503).json({ error: "ML service unavailable" });
+  }
+});
+
+// Component 3 Today's Wholesale Market Prices (all 12 species x 5 markets)
+app.get("/api/c3/prices", authRequired, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    const harbourName = req.query.harbourName || user?.homeHarbour || "";
+    const r = await axios.get(`${ML_SERVICE_URL}/prices/c3`, {
+      params: { harbour_name: harbourName },
+      timeout: 8000,
+    });
+    res.json(r.data);
+  } catch (err) {
+    console.error("C3 prices error:", err.message);
+    res.status(503).json({ error: "Could not load today's market prices" });
+  }
+});
+
+// Component 3 Market Value & Perishability Prediction
+app.post("/api/c3/market", authRequired, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const payload = {
+      species: req.body.species || "Kelawalla",
+      catch_weight_kg: Number(req.body.catchWeightKg || 100),
+      storage_mode: req.body.storageMode || "Proper_Crushed_Ice_0C",
+      hours_since_landing: Number(req.body.hoursSinceLanding ?? 6),
+      harbour_name: req.body.harbourName || user.homeHarbour,
+    };
+
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c3`, payload, { timeout: 10000 });
+    res.json(mlRes.data);
+  } catch (err) {
+    console.error("C3 market error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({
+      error: err.response?.data?.detail || "Market value prediction failed",
+    });
+  }
+});
+
 async function start() {
   try {
     await mongoose.connect(MONGO_URI);

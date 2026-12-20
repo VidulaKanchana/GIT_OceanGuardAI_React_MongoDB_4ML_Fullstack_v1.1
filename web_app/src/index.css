@@ -740,6 +740,90 @@ body {
   overflow-y: auto;
 }
 
+/* C3 Market Sidebar Layout */
+.c3-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.c3-sidebar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: #ffffff;
+  padding: 6px;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+
+.c3-tab-btn {
+  border: none;
+  background: transparent;
+  color: #52637a;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 9px 8px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.c3-tab-btn.active {
+  background: linear-gradient(135deg, #0b4f8c, #0e6bb3);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(11, 79, 140, 0.22);
+}
+
+.c3-main {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .c3-layout {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .c3-sidebar {
+    position: fixed;
+    left: 0;
+    top: 66px;
+    bottom: 0;
+    width: 225px;
+    border-radius: 0;
+    border-right: 1px solid #d8e3ee;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 12px;
+    box-shadow: 4px 0 18px rgba(7, 30, 53, 0.05);
+    z-index: 15;
+    overflow-y: auto;
+  }
+
+  .c3-main {
+    margin-left: 225px;
+    width: calc(100% - 225px);
+  }
+
+  .c3-tab-btn {
+    justify-content: flex-start;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    text-align: left;
+  }
+}
+
 /* C1 Boat Chips & Responsive Map/Warning Order */
 .c1-boat-chips {
   display: grid;
@@ -927,12 +1011,14 @@ body {
   }
 
   .page-content {
-    max-width: 1180px;
-    padding: 28px 36px 110px;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 22px 26px 40px;
   }
 
   .topbar {
-    padding: 14px 36px;
+    padding: 13px 26px;
   }
 }
 
@@ -944,14 +1030,14 @@ body {
   }
 
   .topbar {
-    padding: 16px 32px;
+    padding: 14px 28px;
   }
 
   .page-content {
     width: 100%;
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: 26px 28px 110px;
+    max-width: 100%;
+    margin: 0;
+    padding: 20px 24px 36px;
   }
 
   .metric-grid {

@@ -198,22 +198,6 @@ export default function SeaSafetyScreen({
         </button>
       </div>
 
-      {/* Boat Quick Switch Chips */}
-      <div className="c1-boat-chips">
-        {["IMUL", "DAY-B", "OFRP", "MTRB"].map((code) => (
-          <button
-            key={code}
-            onClick={() => {
-              setSelectedBoat(code);
-              runCheck(coords, code);
-            }}
-            className={`c1-boat-chip ${selectedBoat === code ? "active" : ""}`}
-          >
-            {code}
-          </button>
-        ))}
-      </div>
-
       {offlineFallback && (
         <div style={{ background: "#fef3c7", color: "#92400e", padding: "8px 12px", borderRadius: 12, fontSize: 12, fontWeight: 600, marginBottom: 12 }}>
           {t.offlineBanner}

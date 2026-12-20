@@ -8,6 +8,7 @@ import {
   Droplets,
   ExternalLink,
   Fish,
+  Map as MapIcon,
   MapPin,
   Navigation,
   RefreshCw,
@@ -60,6 +61,7 @@ function formatEta(distanceKm, boatType) {
 }
 
 export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
+  const [subTab, setSubTab] = useState("overview"); // overview | map
   const [selectedBoat, setSelectedBoat] = useState(user.boatType);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [data, setData] = useState(null);
@@ -76,9 +78,13 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
     setSelectedBoat(user.boatType);
   }, [user.boatType]);
 
-  // Initialize Leaflet OpenStreetMap once
+  // Re-initialize Leaflet OpenStreetMap cleanly when switching tabs
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) return;
+    if (!mapContainerRef.current) return;
+    if (mapRef.current) {
+      mapRef.current.remove();
+      mapRef.current = null;
+    }
     const map = L.map(mapContainerRef.current, {
       center: [6.8, 80.5],
       zoom: 7,
@@ -97,7 +103,7 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
       map.remove();
       mapRef.current = null;
     };
-  }, []);
+  }, [subTab]);
 
   // Load PFZ zones from backend
   const loadZones = async (boatOverride = selectedBoat, dateOverride = date) => {
@@ -177,7 +183,7 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
       });
       marker.addTo(group);
     });
-  }, [data]);
+  }, [data, subTab]);
 
   // Draw best navigation route line whenever activeZone changes
   useEffect(() => {
@@ -237,7 +243,7 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
 
     // Smoothly fit map bounds to show full route
     map.fitBounds([start, end], { padding: [48, 48], maxZoom: 11, animate: true });
-  }, [activeZone, data, selectedBoat]);
+  }, [activeZone, data, selectedBoat, subTab]);
 
   const labelText = (level) =>
     level === "High" ? t.pfzHigh : level === "Medium" ? t.pfzMedium : t.pfzLow;
@@ -249,68 +255,80 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-      {/* Header Row */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
-        <div>
-          <div style={{ fontSize: 12, color: "#52637a", fontWeight: 600 }}>
-            {user.homeHarbour.replace(" Fisheries Harbour", "")}
+      <div className="c3-layout">
+        {/* Sidebar Navigation (Fixed full-height left on Desktop, Top pills on Mobile) */}
+        <aside className="c3-sidebar" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
+          <button
+            type="button"
+            className={`c3-tab-btn ${subTab === "overview" ? "active" : ""}`}
+            onClick={() => setSubTab("overview")}
+          >
+            <Fish size={17} />
+            <span>{lang === "si" ? "මාළු බිම් සහ මාර්ගය" : "Zones & Routes"}</span>
+          </button>
+          <button
+            type="button"
+            className={`c3-tab-btn ${subTab === "map" ? "active" : ""}`}
+            onClick={() => setSubTab("map")}
+          >
+            <MapIcon size={17} />
+            <span>{lang === "si" ? "සම්පූර්ණ සිතියම" : "Full Map View"}</span>
+          </button>
+        </aside>
+
+        <div className="c3-main">
+          {/* Header Row */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+            <div>
+              <div style={{ fontSize: 12, color: "#52637a", fontWeight: 600 }}>
+                {user.homeHarbour.replace(" Fisheries Harbour", "")}
+              </div>
+              <h2 style={{ fontSize: 20, fontWeight: 800, color: "#071e35" }}>{t.pfzTitle}</h2>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="date"
+                className="input"
+                value={date}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  loadZones(selectedBoat, e.target.value);
+                }}
+                style={{ minHeight: 40, padding: "6px 10px", fontSize: 13, width: 148 }}
+              />
+              <button
+                className="btn-secondary"
+                onClick={() => loadZones(selectedBoat, date)}
+                disabled={loading}
+                style={{ minHeight: 40 }}
+              >
+                <RefreshCw size={15} />
+              </button>
+            </div>
           </div>
-          <h2 style={{ fontSize: 20, fontWeight: 800, color: "#071e35" }}>{t.pfzTitle}</h2>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <input
-            type="date"
-            className="input"
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
-              loadZones(selectedBoat, e.target.value);
-            }}
-            style={{ minHeight: 40, padding: "6px 10px", fontSize: 13, width: 148 }}
-          />
-          <button
-            className="btn-secondary"
-            onClick={() => loadZones(selectedBoat, date)}
-            disabled={loading}
-            style={{ minHeight: 40 }}
-          >
-            <RefreshCw size={15} />
-          </button>
-        </div>
-      </div>
 
-      {/* Boat Filter Chips */}
-      <div style={{ display: "flex", gap: 6, marginBottom: 12, overflowX: "auto" }}>
-        {["IMUL", "DAY-B", "OFRP", "MTRB"].map((code) => (
-          <button
-            key={code}
-            onClick={() => {
-              setSelectedBoat(code);
-              loadZones(code, date);
-            }}
-            style={{
-              border: "1.5px solid",
-              borderColor: selectedBoat === code ? "#0e6bb3" : "#d8e3ee",
-              background: selectedBoat === code ? "#0e6bb3" : "#fff",
-              color: selectedBoat === code ? "#fff" : "#071e35",
-              fontWeight: 700,
-              fontSize: 12,
-              padding: "7px 14px",
-              borderRadius: 999,
-              cursor: "pointer",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {code}
-          </button>
-        ))}
-      </div>
+          {error && <div className="error-box">{error}</div>}
 
-      {error && <div className="error-box">{error}</div>}
-
-      {/* Summary Pills */}
-      {data && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, marginBottom: 14 }}>
+          {subTab === "map" ? (
+            <div className="card" style={{ padding: 12 }}>
+              <div
+                ref={mapContainerRef}
+                style={{
+                  width: "100%",
+                  height: "70vh",
+                  minHeight: 440,
+                  borderRadius: 16,
+                  overflow: "hidden",
+                  border: "1px solid #d8e3ee",
+                  zIndex: 1,
+                }}
+              />
+            </div>
+          ) : (
+            <>
+              {/* Summary Pills */}
+              {data && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, marginBottom: 14 }}>
           <div className="metric-tile" style={{ textAlign: "center", padding: 10 }}>
             <div style={{ fontSize: 11, color: "#52637a", fontWeight: 700 }}>{t.pfzTotal}</div>
             <div style={{ fontSize: 19, fontWeight: 800, color: "#07345e" }}>{data.summary.total_zones}</div>
@@ -475,6 +493,10 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
                 );
               })}
             </div>
+          )}
+        </div>
+      </div>
+            </>
           )}
         </div>
       </div>

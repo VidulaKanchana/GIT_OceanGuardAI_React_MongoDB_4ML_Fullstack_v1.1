@@ -55,6 +55,16 @@ export const translations = {
     pfzMedium: "Medium",
     pfzLow: "Low",
     pfzTopZones: "Top Recommended Zones",
+    // C3 Market Value
+    mktTitle: "Market Value & Freshness",
+    mktSpecies: "Fish Species",
+    mktWeight: "Catch Weight (kg)",
+    mktStorage: "Storage Mode",
+    mktHours: "Hours Since Landing",
+    mktCalculate: "Calculate",
+    mktFreshness: "Freshness Level",
+    mktBestMarket: "Best Market to Sell",
+    mktCompare: "All 5 Markets Ranked",
     // Coming soon placeholders
     comingNext: "Coming Next",
     c2Desc: "Fish abundance & PFZ fishing ground map (Model ready — connecting UI next).",
@@ -124,6 +134,16 @@ export const translations = {
     pfzMedium: "මධ්‍යම",
     pfzLow: "අඩු",
     pfzTopZones: "හොඳම මාළු බිම්",
+    // C3 Market Value
+    mktTitle: "වෙළඳපොළ මිල සහ නැවුම් බව",
+    mktSpecies: "මාළු වර්ගය",
+    mktWeight: "බර (kg)",
+    mktStorage: "ගබඩා ක්‍රමය",
+    mktHours: "ගොඩබෑමෙන් පසු පැය",
+    mktCalculate: "ගණනය කරන්න",
+    mktFreshness: "නැවුම් බව",
+    mktBestMarket: "විකිණීමට හොඳම වෙළඳපොළ",
+    mktCompare: "වෙළඳපොළවල් 5 සංසන්දනය",
     // Coming soon placeholders
     comingNext: "ඊළඟට එකතු කරයි",
     c2Desc: "මාළු බහුල ප්‍රදේශ සිතියම (Model එක සූදානම් — UI ඊළඟට!).",

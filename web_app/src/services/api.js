@@ -63,4 +63,14 @@ export async function fetchFishingZones(payload) {
   return res.data;
 }
 
+export async function predictMarketValue(payload) {
+  const res = await api.post("/c3/market", payload);
+  return res.data;
+}
+
+export async function fetchTodayPrices(harbourName) {
+  const res = await api.get("/c3/prices", { params: { harbourName } });
+  return res.data;
+}
+
 export default api;
