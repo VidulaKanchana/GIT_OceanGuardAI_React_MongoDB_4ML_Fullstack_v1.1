@@ -1,0 +1,145 @@
+{
+  "component": "Component 1 - Sea Safety & Boat Risk Prediction (Vidula)",
+  "sources": {
+    "era5_csv": "data/raw/sri_lanka_era5_final_merged.csv",
+    "boat_thresholds": "data/raw/boat_thresholds.json",
+    "harbours": "data/raw/habour.json"
+  },
+  "base_ocean_dataset": {
+    "raw_rows": 1326753,
+    "ocean_rows_before_dedup": 228756,
+    "duplicates_resolved": 0,
+    "clean_4h_forecast_rows": 182820,
+    "date_min": "2026-01-01 07:00:00",
+    "date_max": "2026-12-13 07:00:00",
+    "unique_timestamps": 1385,
+    "unique_latitudes": 14,
+    "unique_longitudes": 12,
+    "unique_grid_points": 132,
+    "missing_values_total": 0,
+    "columns": [
+      "valid_time",
+      "latitude",
+      "longitude",
+      "cp",
+      "cbh",
+      "fg10",
+      "mntpr",
+      "hmax",
+      "mpww",
+      "wind_gust_kmh",
+      "swh_est_m",
+      "cbh_is_missing",
+      "has_direct_shww",
+      "shww_filled",
+      "mwd_sin",
+      "mwd_cos",
+      "month",
+      "day_of_year",
+      "hour",
+      "is_daytime",
+      "month_sin",
+      "month_cos",
+      "hour_sin",
+      "hour_cos",
+      "monsoon_season",
+      "nearest_harbour",
+      "dist_to_nearest_harbour_km",
+      "wind_gust_kmh_lag1",
+      "hmax_lag1",
+      "swh_est_lag1",
+      "mpww_lag1",
+      "cp_lag1",
+      "wind_gust_kmh_diff1",
+      "hmax_diff1",
+      "swh_est_diff1",
+      "wind_gust_kmh_roll3_mean",
+      "hmax_roll3_mean",
+      "swh_est_roll3_mean",
+      "target_next_4h_wind_kmh",
+      "target_next_4h_hmax_m",
+      "target_next_4h_swh_m"
+    ],
+    "file": "data/processed/era5_ocean_clean.parquet",
+    "file_size_mb": 21.39
+  },
+  "ml_ready_dataset": {
+    "rows": 731280,
+    "columns_count": 48,
+    "missing_values_total": 0,
+    "boat_types": [
+      "IMUL",
+      "DAY-B",
+      "OFRP",
+      "MTRB"
+    ],
+    "harbours_count": 16,
+    "risk_labeling_rule": {
+      "wave_height_proxy": "Hs (swh_est_m) = hmax / 1.86 (Rayleigh significant wave height approximation)",
+      "Safe (0)": "max(wind_ratio, wave_ratio) < 0.7",
+      "Caution (1)": "0.7 <= max(wind_ratio, wave_ratio) < 1.0",
+      "Dangerous (2)": "max(wind_ratio, wave_ratio) >= 1.0",
+      "target_horizon": "t + 4 hours (strictly future, zero leakage)"
+    },
+    "class_distributions_by_boat": {
+      "IMUL": {
+        "max_safe_wind_kmh": 55.0,
+        "max_safe_wave_m": 3.0,
+        "counts": {
+          "Safe": 121859,
+          "Caution": 56925,
+          "Dangerous": 4036
+        },
+        "percentages": {
+          "Safe": 66.66,
+          "Caution": 31.14,
+          "Dangerous": 2.21
+        }
+      },
+      "DAY-B": {
+        "max_safe_wind_kmh": 35.0,
+        "max_safe_wave_m": 1.8,
+        "counts": {
+          "Dangerous": 82006,
+          "Caution": 58566,
+          "Safe": 42248
+        },
+        "percentages": {
+          "Dangerous": 44.86,
+          "Caution": 32.03,
+          "Safe": 23.11
+        }
+      },
+      "OFRP": {
+        "max_safe_wind_kmh": 25.0,
+        "max_safe_wave_m": 1.1,
+        "counts": {
+          "Dangerous": 151452,
+          "Caution": 26896,
+          "Safe": 4472
+        },
+        "percentages": {
+          "Dangerous": 82.84,
+          "Caution": 14.71,
+          "Safe": 2.45
+        }
+      },
+      "MTRB": {
+        "max_safe_wind_kmh": 20.0,
+        "max_safe_wave_m": 0.8,
+        "counts": {
+          "Dangerous": 175615,
+          "Caution": 6496,
+          "Safe": 709
+        },
+        "percentages": {
+          "Dangerous": 96.06,
+          "Caution": 3.55,
+          "Safe": 0.39
+        }
+      }
+    },
+    "file": "data/processed/sea_safety_ml_ready.parquet",
+    "file_size_mb": 54.42
+  }
+}

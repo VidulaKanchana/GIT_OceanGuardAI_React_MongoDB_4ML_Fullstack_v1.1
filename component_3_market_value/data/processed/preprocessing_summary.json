@@ -1,0 +1,97 @@
+{
+  "component": "Component 3 - Perishability-Aware Fish Market Value Forecasting (Navod)",
+  "price_dataset": {
+    "rows": 43380,
+    "columns_count": 28,
+    "columns": [
+      "date",
+      "year",
+      "month",
+      "day_of_week",
+      "is_weekend",
+      "season",
+      "market_id",
+      "market_name",
+      "district",
+      "species",
+      "wholesale_price_lkr_per_kg",
+      "estimated_retail_price_lkr_per_kg",
+      "market_fee_lkr_per_kg",
+      "transport_cost_lkr_per_km",
+      "ambient_temp_c",
+      "max_wind_speed_kmh",
+      "humidity_pct",
+      "price_lag1",
+      "price_lag7",
+      "price_diff1",
+      "price_roll7_mean",
+      "price_roll7_std",
+      "target_next_day_price_lkr_per_kg",
+      "month_sin",
+      "month_cos",
+      "dow_sin",
+      "dow_cos",
+      "season_id"
+    ],
+    "has_data_source_column": false,
+    "missing_values_total": 0,
+    "date_range": [
+      "2023-01-08 00:00:00",
+      "2024-12-30 00:00:00"
+    ],
+    "species_count": 12,
+    "species": [
+      "Balaya",
+      "Hurulla",
+      "Kelawalla",
+      "Kumbala",
+      "Mora",
+      "Mullet",
+      "Paraw",
+      "Prawns",
+      "Salaya",
+      "Thalapath",
+      "Thilapia",
+      "Thora"
+    ],
+    "markets_count": 5,
+    "file_size_mb": 2.29
+  },
+  "perishability_dataset": {
+    "rows": 1026,
+    "columns_count": 14,
+    "columns": [
+      "species",
+      "fao_category",
+      "fat_type",
+      "storage_mode",
+      "storage_temp_c",
+      "rrs_tropical_eq6d",
+      "rrs_sqrt_eq6c",
+      "max_shelf_life_days_at_temp",
+      "max_shelf_life_hours_at_temp",
+      "hours_since_landing",
+      "freshness_pct",
+      "fao_quality_score_10pt",
+      "quality_grade",
+      "price_multiplier"
+    ],
+    "has_data_source_column": false,
+    "missing_values_total": 0,
+    "species_count": 9,
+    "storage_modes": [
+      "Ambient_Shade_25C",
+      "Ambient_Tropical_30C",
+      "Chilled_Storage_5C",
+      "Poor_Icing_10C",
+      "Proper_Crushed_Ice_0C",
+      "Warm_Display_15C"
+    ],
+    "quality_grades": [
+      "A_Good_Fresh",
+      "B_Neutral",
+      "C_Acceptable_Discount",
+      "Spoiled_Rejected"
+    ]
+  }
+}

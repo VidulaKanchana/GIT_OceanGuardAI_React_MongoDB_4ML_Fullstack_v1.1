@@ -1,0 +1,83 @@
+{
+  "price_rows": 43380,
+  "perishability_rows": 1026,
+  "species_count": 12,
+  "markets_count": 5,
+  "metrics": {
+    "component": "Component 3 - Perishability-Aware Fish Market Value Forecasting (Navod)",
+    "model_3a_price_forecasting": {
+      "split_date": "2024-08-08",
+      "train_rows": 34680,
+      "test_rows": 8700,
+      "best_model": "XGBoost",
+      "metrics": {
+        "Ridge": {
+          "mae": 40.89,
+          "rmse": 57.09,
+          "r2": 0.9856
+        },
+        "RandomForest": {
+          "mae": 38.7,
+          "rmse": 57.86,
+          "r2": 0.9852
+        },
+        "XGBoost": {
+          "mae": 37.23,
+          "rmse": 53.86,
+          "r2": 0.9872
+        },
+        "LightGBM": {
+          "mae": 37.63,
+          "rmse": 54.06,
+          "r2": 0.9871
+        }
+      }
+    },
+    "model_3b_perishability": {
+      "train_rows": 820,
+      "test_rows": 206,
+      "best_freshness_model": "XGBoost",
+      "freshness_metrics": {
+        "Ridge": {
+          "mae": 10.87,
+          "rmse": 15.82,
+          "r2": 0.831
+        },
+        "RandomForest": {
+          "mae": 0.75,
+          "rmse": 1.55,
+          "r2": 0.9984
+        },
+        "XGBoost": {
+          "mae": 0.51,
+          "rmse": 1.23,
+          "r2": 0.999
+        },
+        "LightGBM": {
+          "mae": 0.96,
+          "rmse": 1.71,
+          "r2": 0.998
+        }
+      },
+      "best_grade_model": "LightGBM",
+      "grade_metrics": {
+        "LogisticRegression": {
+          "accuracy": 0.9126,
+          "macro_f1": 0.7903
+        },
+        "RandomForest": {
+          "accuracy": 0.9417,
+          "macro_f1": 0.8912
+        },
+        "XGBoost": {
+          "accuracy": 0.9709,
+          "macro_f1": 0.9394
+        },
+        "LightGBM": {
+          "accuracy": 0.966,
+          "macro_f1": 0.9417
+        }
+      }
+    }
+  }
+}

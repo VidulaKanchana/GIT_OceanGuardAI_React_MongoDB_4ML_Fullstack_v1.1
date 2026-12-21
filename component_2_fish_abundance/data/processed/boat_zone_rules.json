@@ -1,0 +1,30 @@
+[
+  {
+    "code": "IMUL",
+    "name": "Inboard Multi-Day Boat",
+    "max_range_km": 350,
+    "min_depth_m": 50,
+    "max_depth_m": 5000
+  },
+  {
+    "code": "DAY-B",
+    "name": "One-Day Boat",
+    "max_range_km": 120,
+    "min_depth_m": 20,
+    "max_depth_m": 2500
+  },
+  {
+    "code": "OFRP",
+    "name": "Outboard FRP Coastal Boat",
+    "max_range_km": 45,
+    "min_depth_m": 5,
+    "max_depth_m": 500
+  },
+  {
+    "code": "MTRB",
+    "name": "Mechanized Traditional Boat",
+    "max_range_km": 20,
+    "min_depth_m": 5,
+    "max_depth_m": 150
+  }
+]

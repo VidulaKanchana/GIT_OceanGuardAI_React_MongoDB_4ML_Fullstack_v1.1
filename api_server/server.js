@@ -1,0 +1,303 @@
+import dns from "node:dns";
+import axios from "axios";
+import bcrypt from "bcryptjs";
+import cors from "cors";
+import dotenv from "dotenv";
+import express from "express";
+import mongoose from "mongoose";
+
+// Workaround for Windows/ISP DNS resolvers refusing MongoDB Atlas SRV lookups
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
+
+import { authRequired, signToken } from "./middleware/auth.js";
+import SafetyLog from "./models/SafetyLog.js";
+import User from "./models/User.js";
+
+dotenv.config();
+
+const app = express();
+const PORT = Number(process.env.PORT || 5000);
+const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/oceanguard_ai";
+const ML_SERVICE_URL = process.env.ML_SERVICE_URL || "http://127.0.0.1:8001";
+
+app.use(cors());
+app.use(express.json());
+
+function sanitizeUser(u) {
+  return {
+    id: u._id,
+    name: u.name,
+    phone: u.phone,
+    language: u.language,
+    boatType: u.boatType,
+    homeHarbour: u.homeHarbour,
+    createdAt: u.createdAt,
+  };
+}
+
+// Health check
+app.get("/api/health", async (_req, res) => {
+  let mlStatus = "offline";
+  try {
+    const r = await axios.get(`${ML_SERVICE_URL}/health`, { timeout: 2500 });
+    mlStatus = r.data?.status === "ok" ? "ok" : "error";
+  } catch {
+    mlStatus = "offline";
+  }
+  res.json({
+    status: "ok",
+    mongo: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+    mlService: mlStatus,
+  });
+});
+
+// Register (2-step mobile onboarding sends all fields together)
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const { name, phone, password, language, boatType, homeHarbour } = req.body;
+    if (!name || !phone || !password || !boatType || !homeHarbour) {
+      return res.status(400).json({ error: "All fields are required" });
+    }
+    const existing = await User.findOne({ phone: String(phone).trim() });
+    if (existing) {
+      return res.status(409).json({ error: "Phone number already registered" });
+    }
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await User.create({
+      name: String(name).trim(),
+      phone: String(phone).trim(),
+      passwordHash,
+      language: language === "en" ? "en" : "si",
+      boatType: String(boatType).toUpperCase(),
+      homeHarbour: String(homeHarbour).trim(),
+    });
+    const token = signToken(user._id);
+    res.status(201).json({ token, user: sanitizeUser(user) });
+  } catch (err) {
+    console.error("Register error:", err);
+    res.status(500).json({ error: "Registration failed" });
+  }
+});
+
+// Login
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { phone, password } = req.body;
+    if (!phone || !password) {
+      return res.status(400).json({ error: "Phone and password are required" });
+    }
+    const user = await User.findOne({ phone: String(phone).trim() });
+    if (!user) {
+      return res.status(401).json({ error: "Invalid phone number or password" });
+    }
+    const ok = await bcrypt.compare(password, user.passwordHash);
+    if (!ok) {
+      return res.status(401).json({ error: "Invalid phone number or password" });
+    }
+    const token = signToken(user._id);
+    res.json({ token, user: sanitizeUser(user) });
+  } catch (err) {
+    console.error("Login error:", err);
+    res.status(500).json({ error: "Login failed" });
+  }
+});
+
+// Current User Profile
+app.get("/api/auth/me", authRequired, async (req, res) => {
+  const user = await User.findById(req.userId);
+  if (!user) return res.status(404).json({ error: "User not found" });
+  res.json({ user: sanitizeUser(user) });
+});
+
+// Update Language / Boat Type / Home Harbour
+app.patch("/api/user/profile", authRequired, async (req, res) => {
+  try {
+    const { name, language, boatType, homeHarbour } = req.body;
+    const updates = {};
+    if (name) updates.name = String(name).trim();
+    if (language === "en" || language === "si") updates.language = language;
+    if (["IMUL", "DAY-B", "OFRP", "MTRB"].includes(String(boatType || "").toUpperCase())) {
+      updates.boatType = String(boatType).toUpperCase();
+    }
+    if (homeHarbour) updates.homeHarbour = String(homeHarbour).trim();
+
+    const user = await User.findByIdAndUpdate(req.userId, updates, { new: true });
+    if (!user) return res.status(404).json({ error: "User not found" });
+    res.json({ user: sanitizeUser(user) });
+  } catch (err) {
+    console.error("Profile update error:", err);
+    res.status(500).json({ error: "Profile update failed" });
+  }
+});
+
+// Component 1 Metadata (boat types & 16 harbours)
+app.get("/api/c1/meta", async (_req, res) => {
+  try {
+    const r = await axios.get(`${ML_SERVICE_URL}/meta/c1`, { timeout: 5000 });
+    res.json(r.data);
+  } catch (err) {
+    console.error("C1 meta error:", err.message);
+    res.status(503).json({ error: "ML service unavailable" });
+  }
+});
+
+// Component 1 Sea Safety Prediction (proxies to Python FastAPI + saves log in MongoDB)
+app.post("/api/c1/safety", authRequired, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const payload = {
+      boat_type: req.body.boatType || user.boatType,
+      lat: req.body.lat ?? null,
+      lon: req.body.lon ?? null,
+      harbour_name: req.body.harbourName || user.homeHarbour,
+      timestamp: req.body.timestamp || new Date().toISOString(),
+      use_live: req.body.useLive !== false,
+      force_refresh: req.body.forceRefresh === true,
+    };
+
+    // Live weather fetch (Open-Meteo) can take a few seconds on a cold cache
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c1`, payload, { timeout: 25000 });
+    const data = mlRes.data;
+
+    // Save prediction history in MongoDB (non-blocking error safety)
+    try {
+      await SafetyLog.create({
+        userId: user._id,
+        boatType: data.boat_type,
+        riskLevel: data.risk_level,
+        confidencePct: data.confidence_pct,
+        lat: data.location.input_lat,
+        lon: data.location.input_lon,
+        nearestHarbour: data.location.nearest_harbour,
+        windGustKmh: data.weather.wind_gust_kmh,
+        swhEstM: data.weather.swh_est_m,
+        monsoonSeason: data.weather.monsoon_season,
+        predictedAt: data.timestamp,
+      });
+    } catch (logErr) {
+      console.warn("Could not save safety log:", logErr.message);
+    }
+
+    res.json(data);
+  } catch (err) {
+    console.error("C1 safety error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({
+      error: err.response?.data?.detail || "Sea safety prediction failed",
+    });
+  }
+});
+
+// Component 1 live wind & wave field for the Map View tab
+app.get("/api/c1/field", authRequired, async (req, res) => {
+  try {
+    const r = await axios.get(`${ML_SERVICE_URL}/field/c1`, {
+      params: { force_refresh: req.query.refresh === "1" },
+      timeout: 45000,
+    });
+    res.json(r.data);
+  } catch (err) {
+    res.status(err.response?.status || 503).json({
+      error: err.response?.data?.detail || "Live sea map data unavailable",
+    });
+  }
+});
+
+// Component 1 History (latest 10 checks for logged-in user)
+app.get("/api/c1/history", authRequired, async (req, res) => {
+  const logs = await SafetyLog.find({ userId: req.userId })
+    .sort({ createdAt: -1 })
+    .limit(10);
+  res.json({ logs });
+});
+
+// Component 2 Fishing Grounds / PFZ Zones (proxies to Python FastAPI)
+app.post("/api/c2/zones", authRequired, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const payload = {
+      boat_type: req.body.boatType || user.boatType,
+      lat: req.body.lat ?? null,
+      lon: req.body.lon ?? null,
+      harbour_name: req.body.harbourName || user.homeHarbour,
+      date: req.body.date || new Date().toISOString().slice(0, 10),
+      top_k: req.body.topK || 12,
+    };
+
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c2`, payload, { timeout: 15000 });
+    res.json(mlRes.data);
+  } catch (err) {
+    console.error("C2 zones error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({
+      error: err.response?.data?.detail || "PFZ zone prediction failed",
+    });
+  }
+});
+
+// Component 3 Metadata (species & storage modes)
+app.get("/api/c3/meta", async (_req, res) => {
+  try {
+    const r = await axios.get(`${ML_SERVICE_URL}/meta/c3`, { timeout: 5000 });
+    res.json(r.data);
+  } catch (err) {
+    console.error("C3 meta error:", err.message);
+    res.status(503).json({ error: "ML service unavailable" });
+  }
+});
+
+// Component 3 Today's Wholesale Market Prices (all 12 species x 5 markets)
+app.get("/api/c3/prices", authRequired, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    const harbourName = req.query.harbourName || user?.homeHarbour || "";
+    const r = await axios.get(`${ML_SERVICE_URL}/prices/c3`, {
+      params: { harbour_name: harbourName },
+      timeout: 8000,
+    });
+    res.json(r.data);
+  } catch (err) {
+    console.error("C3 prices error:", err.message);
+    res.status(503).json({ error: "Could not load today's market prices" });
+  }
+});
+
+// Component 3 Market Value & Perishability Prediction
+app.post("/api/c3/market", authRequired, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const payload = {
+      species: req.body.species || "Kelawalla",
+      catch_weight_kg: Number(req.body.catchWeightKg || 100),
+      storage_mode: req.body.storageMode || "Proper_Crushed_Ice_0C",
+      hours_since_landing: Number(req.body.hoursSinceLanding ?? 6),
+      harbour_name: req.body.harbourName || user.homeHarbour,
+    };
+
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c3`, payload, { timeout: 10000 });
+    res.json(mlRes.data);
+  } catch (err) {
+    console.error("C3 market error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({
+      error: err.response?.data?.detail || "Market value prediction failed",
+    });
+  }
+});
+
+async function start() {
+  try {
+    await mongoose.connect(MONGO_URI);
+    console.log(`[API Server] Connected to MongoDB: ${MONGO_URI}`);
+  } catch (err) {
+    console.error(`[API Server] MongoDB connection error:`, err.message);
+  }
+  app.listen(PORT, () => {
+    console.log(`[API Server] Running on http://localhost:${PORT}`);
+  });
+}
+
+start();
