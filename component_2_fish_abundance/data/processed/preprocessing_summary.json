@@ -1,0 +1,80 @@
+{
+  "component": "Component 2 - Fish Abundance Location Mapping & PFZ (Pasan)",
+  "raw_sst_currents_rows": 2963186,
+  "chl_coastal_edge_imputed": 78262,
+  "ml_ready_rows": 2954932,
+  "columns_count": 41,
+  "columns": [
+    "time",
+    "latitude",
+    "longitude",
+    "thetao",
+    "uo",
+    "vo",
+    "current_speed_ms",
+    "deptho",
+    "chl",
+    "nearest_harbour",
+    "dist_to_nearest_harbour_km",
+    "depth_zone_id",
+    "log_chl",
+    "current_dir_sin",
+    "current_dir_cos",
+    "sst_gradient",
+    "month",
+    "day_of_year",
+    "month_sin",
+    "month_cos",
+    "monsoon_season",
+    "thetao_lag1",
+    "thetao_diff1",
+    "thetao_roll7_mean",
+    "chl_lag1",
+    "chl_diff1",
+    "chl_roll7_mean",
+    "current_speed_ms_lag1",
+    "current_speed_ms_diff1",
+    "current_speed_ms_roll7_mean",
+    "sst_gradient_lag1",
+    "sst_gradient_diff1",
+    "sst_gradient_roll7_mean",
+    "target_next_chl",
+    "target_next_sst",
+    "target_next_sst_grad",
+    "target_next_cur_speed",
+    "current_pfz_score",
+    "target_pfz_score",
+    "target_pfz_level",
+    "target_pfz_label"
+  ],
+  "missing_values_total": 0,
+  "date_min": "2025-01-02 00:00:00",
+  "date_max": "2026-12-18 00:00:00",
+  "unique_grid_points": 4127,
+  "pfz_scoring_weights": {
+    "chlorophyll_a_log_norm": 0.4,
+    "optimal_sst_gaussian_28.5C": 0.25,
+    "sst_thermal_gradient": 0.15,
+    "moderate_current_gaussian_0.40ms": 0.2
+  },
+  "normalization_ref_2025": {
+    "log_chl_p05": 0.1116,
+    "log_chl_p95": 1.021,
+    "sst_grad_p95": 0.3587,
+    "pfz_q33_Low_Medium_cutoff": 42.92,
+    "pfz_q67_Medium_High_cutoff": 52.91
+  },
+  "class_distribution": {
+    "counts": {
+      "Low": 1125717,
+      "Medium": 945257,
+      "High": 883958
+    },
+    "percentages": {
+      "Low": 38.1,
+      "Medium": 31.99,
+      "High": 29.91
+    }
+  },
+  "file_size_mb": 238.69
+}

@@ -1,71 +1,41 @@
-# ====================================================================
-# OceanGuard AI — Comprehensive Root .gitignore
-# ====================================================================
+# Large raw datasets (GitHub 100 MB limit) — keep JSON configs tracked
+component_*/data/raw/*.csv
+component_*/data/raw/*.nc
+component_*/data/raw/*.grib
+component_*/data/raw/*.grib2
+component_*/data/raw/*.zip
+component_*/data/raw/*.tar.gz
+component_*/data/raw/*.pdf
 
-# Environment Variables & Secrets
+# Large processed datasets (>100 MB GitHub limit)
+component_2_fish_abundance/data/processed/pfz_ocean_ml_ready.parquet
+
+# Environment & secrets
 .env
 .env.local
 .env.*.local
-*.env
 
-# Python & Virtual Environments
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-env/
-venv/
-ENV/
-env.bak/
-venv.bak/
-*.venv
-
-# Testing & Coverage
-.pytest_cache/
-.coverage
-.coverage.*
-htmlcov/
-.tox/
-.nox/
-nosetests.xml
-coverage.xml
-*.cover
 *.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+.ipynb_checkpoints/
 
-# Node & Frontend Build Artifacts
+# Node / Frontend
 node_modules/
-frontend/node_modules/
 dist/
-frontend/dist/
-dist-ssr/
-frontend/dist-ssr/
-*.tsbuildinfo
-frontend/*.tsbuildinfo
-
-# Logs & Temporary Files
-*.log
+build/
+.vite/
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-logs/
-*.tmp
-*.temp
 
-# IDE & OS Metadata
-.vscode/
-!.vscode/extensions.json
-.idea/
-*.sublime-project
-*.sublime-workspace
+# OS & IDE
 .DS_Store
 Thumbs.db
-ehthumbs.db
-desktop.ini
-
-# Database & Container Data
-mongo_data/
-*.sqlite3
-*.db
+*.swp
+*.swo
+.vscode/
+.idea/

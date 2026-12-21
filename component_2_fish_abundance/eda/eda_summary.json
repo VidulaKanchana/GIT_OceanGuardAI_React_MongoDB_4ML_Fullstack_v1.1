@@ -1,0 +1,50 @@
+{
+  "rows_analyzed": 600000,
+  "date_range": [
+    "2025-01-02 00:00:00",
+    "2026-12-18 00:00:00"
+  ],
+  "key_stats": {
+    "chl_mg_m3": {
+      "mean": 0.443,
+      "median": 0.247,
+      "max": 6.955
+    },
+    "sst_celsius": {
+      "mean": 29.07,
+      "median": 29.14,
+      "min": 23.55,
+      "max": 32.63
+    },
+    "current_speed_ms": {
+      "mean": 0.359,
+      "max": 2.145
+    },
+    "deptho_m": {
+      "mean": 3006.3,
+      "max": 4833.3
+    }
+  },
+  "model_metrics": {
+    "LogisticRegression": {
+      "accuracy": 0.8194,
+      "macro_f1": 0.8214,
+      "weighted_f1": 0.8214
+    },
+    "RandomForest": {
+      "accuracy": 0.8242,
+      "macro_f1": 0.826,
+      "weighted_f1": 0.8259
+    },
+    "XGBoost": {
+      "accuracy": 0.8275,
+      "macro_f1": 0.8291,
+      "weighted_f1": 0.829
+    },
+    "LightGBM": {
+      "accuracy": 0.8274,
+      "macro_f1": 0.829,
+      "weighted_f1": 0.8289
+    }
+  }
+}
