@@ -81,6 +81,17 @@ def load_models() -> None:
     try:
         c3_predictor = MarketValuePredictor()
         print("[ML Service] Component 3 MarketValuePredictor loaded cleanly.")
+
+        def _prefetch_market() -> None:
+            try:
+                from component_3_market_value.backend import live_market
+
+                weeks = live_market.get_weeks()
+                print(f"[ML Service] HARTI fish prices cached ({len(weeks)} weekly bulletins).")
+            except Exception as exc:
+                print(f"[ML Service] WARN: HARTI price prefetch failed: {exc}")
+
+        threading.Thread(target=_prefetch_market, daemon=True).start()
     except Exception as exc:
         print(f"[ML Service] WARN: Could not load Component 3 predictor: {exc}")
     try:

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import OceanScene from "./OceanScene";
 import {
   AlertTriangle,
   ChevronDown,
@@ -190,6 +191,9 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones, fet
               <span>{si ? s : en}</span>
             </button>
           ))}
+          <div className="og-ai-note">
+            {(si) ? "AI මගින් වැරදි සිදුවිය හැක. වැදගත් තොරතුරු දෙවරක් පරීක්ෂා කරන්න." : "AI can make mistakes. Double-check important information."}
+          </div>
         </aside>
 
         <div className="c3-main">
@@ -208,6 +212,19 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones, fet
                   </button>
                 ))}
               </div>
+              <select
+                className="c2-day-select"
+                value={dayIndex}
+                onChange={(e) => changeDay(Number(e.target.value))}
+                disabled={loading}
+                aria-label={si ? "දිනය තෝරන්න" : "Choose day"}
+              >
+                {[0, 1, 2].map((k) => (
+                  <option key={k} value={k}>
+                    {dayName(k, si)}
+                  </option>
+                ))}
+              </select>
               <button className="btn-primary c1-check-btn" onClick={checkNow} disabled={loading} style={{ fontSize: 13 }}>
                 <RefreshCw size={14} className={loading ? "spin" : ""} />
                 <span className="c1-check-full">{si ? "දැන් පරීක්ෂා කරන්න" : "Check Now"}</span>
@@ -222,7 +239,19 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones, fet
           {subTab === "decision" && (
             <DecisionTab data={data} loading={loading} si={si} t={t} dayIndex={dayIndex} activeZone={activeZone} setActiveZone={setActiveZone} openExplain={openExplain} />
           )}
-          {subTab === "live" && <LiveTab data={data} loading={loading} si={si} t={t} />}
+          {subTab === "live" && (
+            <LiveTab
+              data={data}
+              loading={loading}
+              si={si}
+              t={t}
+              mapPreview={
+                fetchPfzField && (
+                  <PfzFieldMap preview lang={lang} fetchPfzField={fetchPfzField} dayIndex={dayIndex} data={data} activeZone={activeZone} onOpen={() => setSubTab("map")} />
+                )
+              }
+            />
+          )}
           {subTab === "map" && fetchPfzField && (
             <PfzFieldMap
               lang={lang}
@@ -264,8 +293,6 @@ function LiveStamp({ data, si, lang, nowMs }) {
         <span className="c1-live-stamp-text">
           {si ? "සජීවී සාගර දත්ත ලබාගත්තේ" : "Live ocean data fetched"}: <b>{formatClock(iso, lang)}</b> ({formatAgo(iso, nowMs, si)})
           <span style={{ fontWeight: 500 }}>
-            {" · "}
-            {si ? `ක්ලෝරෝෆිල්: Copernicus ${src.copernicus_date}` : `Chlorophyll: Copernicus ${src.copernicus_date}`}
             {!live && (si ? " · සජීවී මූලාශ්‍රය නොලැබුණි, පෙර අගයන් භාවිතා කළා" : " · live source unreachable, holding last values")}
           </span>
         </span>
@@ -368,6 +395,7 @@ function DecisionTab({ data, loading, si, t, dayIndex, activeZone, setActiveZone
           )}
           {z && (
             <div className="card c2-hero">
+              <OceanScene zone={z} si={si} />
               <div className="c2-hero-top">
                 <span className="c2-hero-kicker">
                   <Fish size={14} /> {isBest ? (si ? `${dayName(dayIndex, si)} හොඳම මාළු කලාපය` : `Best zone · ${dayName(dayIndex, si)}`) : si ? "තෝරාගත් කලාපය" : "Selected zone"}
@@ -404,13 +432,6 @@ function DecisionTab({ data, loading, si, t, dayIndex, activeZone, setActiveZone
                     ? "මුහුදු ආරක්ෂණ දත්ත ලබාගත නොහැකි විය"
                     : "Sea safety data unavailable"}
                 </span>
-              </div>
-
-              <div className="c2-hero-stats">
-                <div><Thermometer size={13} /> <b>{z.sst_c}°C</b><span>{si ? "උෂ්ණත්වය" : "SST"}</span></div>
-                <div><Droplets size={13} /> <b>{z.chl_mg_m3}</b><span>Chl mg/m³</span></div>
-                <div><Navigation size={13} /> <b>{z.current_speed_ms} m/s</b><span>{si ? "ධාරාව" : "Current"}</span></div>
-                <div><Waves size={13} /> <b>{z.depth_m} m</b><span>{si ? "ගැඹුර" : "Depth"}</span></div>
               </div>
 
               <div className="c2-hero-actions">
@@ -500,7 +521,14 @@ function DecisionTab({ data, loading, si, t, dayIndex, activeZone, setActiveZone
 /* TAB 2 — Live ocean data                                             */
 /* ------------------------------------------------------------------ */
 
-function Reading({ icon: Icon, color, label, value, unit, note, iconStyle }) {
+const READING_KIND = {
+  live: { si: "සජීවී", en: "Live", bg: "#dcfce7", fg: "#166534" },
+  calc: { si: "ගණනය කළ", en: "Calculated", bg: "#dbeafe", fg: "#1e40af" },
+  fixed: { si: "ස්ථිර", en: "Fixed", bg: "#f1f5f9", fg: "#475569" },
+};
+
+function Reading({ icon: Icon, color, label, value, unit, note, iconStyle, kind, source, si }) {
+  const k = READING_KIND[kind];
   return (
     <div className="metric-tile c1-reading">
       <div className="c1-reading-label">
@@ -510,17 +538,21 @@ function Reading({ icon: Icon, color, label, value, unit, note, iconStyle }) {
         {value ?? "--"} {value != null && unit && <span>{unit}</span>}
       </div>
       {note && <div className="c1-reading-note">{note}</div>}
+      {k && (
+        <div className="c2-reading-src">
+          <span style={{ background: k.bg, color: k.fg }}>{si ? k.si : k.en}</span>
+          {source && <em>{source}</em>}
+        </div>
+      )}
     </div>
   );
 }
 
-function LiveTab({ data, loading, si, t }) {
-  const [showInputs, setShowInputs] = useState(false);
+function LiveTab({ data, loading, si, t, mapPreview }) {
   if (!data) return <EmptyCard loading={loading} si={si} t={t} />;
   const p = data.live_point;
   const src = data.data_source || {};
-  const inputs = data.model_inputs || [];
-  const counts = inputs.reduce((a, i) => ({ ...a, [i.kind]: (a[i.kind] || 0) + 1 }), {});
+  const liveSrc = src.mode === "live" ? "Open-Meteo Marine" : si ? "අවසන් ලැබුණු අගය" : "last received value";
   const front = p.sst_gradient != null ? (p.sst_gradient >= 0.3 ? (si ? "ශක්තිමත්" : "strong") : p.sst_gradient >= 0.12 ? (si ? "මධ්‍යම" : "moderate") : si ? "දුර්වල" : "weak") : null;
 
   return (
@@ -532,16 +564,20 @@ function LiveTab({ data, loading, si, t }) {
               <Thermometer size={17} color="#ef4444" /> {si ? "හොඳම කලාපයේ සාගර තත්ත්වය" : "Ocean At The Best Zone"}
             </h3>
             <div style={cardSub}>
-              {p.lat.toFixed(3)}°N, {p.lon.toFixed(3)}°E · {si ? "ආදාන දිනය" : "inputs for"} {src.feature_date}
+              {p.lat.toFixed(3)}°N, {p.lon.toFixed(3)}°E · {si ? "දිනය" : "date"} {data.target_date}
             </div>
+            {mapPreview && <div style={{ margin: "10px 0 12px" }}>{mapPreview}</div>}
             <div className="c1-metric-grid c1-reading-grid">
-              <Reading icon={Thermometer} color="#ef4444" label={si ? "මුහුදු උෂ්ණත්වය" : "Sea Temperature"} value={p.sst_c} unit="°C" note={si ? "මාළු සඳහා හොඳම: ~28.5°C" : "best for pelagic fish ~28.5°C"} />
+              <Reading icon={Thermometer} color="#ef4444" label={si ? "මුහුදු උෂ්ණත්වය" : "Sea Temperature"} value={p.sst_c} unit="°C" note={si ? "මාළු සඳහා හොඳම: ~28.5°C" : "best for pelagic fish ~28.5°C"} kind="live" source={liveSrc} si={si} />
               <Reading
                 icon={Thermometer}
                 color="#f97316"
                 label={si ? "දිනකින් වෙනස" : "Change in 1 day"}
                 value={p.sst_change_c != null ? `${p.sst_change_c > 0 ? "+" : ""}${p.sst_change_c}` : null}
                 unit="°C"
+                kind="calc"
+                source={si ? "ඊයේ උෂ්ණත්වය සමඟ" : "vs yesterday's SST"}
+                si={si}
               />
               <Reading
                 icon={Navigation}
@@ -551,12 +587,14 @@ function LiveTab({ data, loading, si, t }) {
                 value={p.current_speed_ms}
                 unit="m/s"
                 note={`${si ? "ගලන දිශාව" : "flowing"} ${dirText(p.current_to_deg, si)} (${p.current_to_deg}°)`}
+                kind="live"
+                source={liveSrc}
+                si={si}
               />
-              <Reading icon={Droplets} color="#16a34a" label={si ? "ක්ලෝරෝෆිල්" : "Chlorophyll"} value={p.chl_mg_m3} unit="mg/m³" note={`Copernicus ${src.copernicus_date}`} />
-              <Reading icon={Waves} color="#0ea5e9" label={si ? "උෂ්ණත්ව ඉදිරිය" : "Thermal Front"} value={p.sst_gradient} unit="°C" note={front} />
-              <Reading icon={Fish} color="#0e6bb3" label={si ? "PFZ ලකුණ" : "PFZ Score"} value={p.pfz_score} unit="/100" />
-              <Reading icon={MapPin} color="#64748b" label={si ? "ගැඹුර" : "Depth"} value={p.depth_m} unit="m" />
-              <Reading icon={Clock} color="#9333ea" label={si ? "අනාවැකි දිනය" : "PFZ for"} value={data.target_date} />
+              <Reading icon={Waves} color="#0ea5e9" label={si ? "උෂ්ණත්ව ඉදිරිය" : "Thermal Front"} value={p.sst_gradient} unit="°C" note={front} kind="calc" source={si ? "සජීවී උෂ්ණත්වයෙන්" : "from live SST"} si={si} />
+              <Reading icon={Fish} color="#0e6bb3" label={si ? "PFZ ලකුණ" : "PFZ Score"} value={p.pfz_score} unit="/100" kind="calc" source={si ? "සාගර තත්ත්ව වලින්" : "from ocean conditions"} si={si} />
+              <Reading icon={MapPin} color="#64748b" label={si ? "ගැඹුර" : "Depth"} value={p.depth_m} unit="m" kind="fixed" source={si ? "මුහුදු පතුලේ සිතියම" : "seabed map"} si={si} />
+              <Reading icon={Clock} color="#9333ea" label={si ? "අනාවැකි දිනය" : "PFZ for"} value={data.target_date} note={si ? "අද" : "today"} />
             </div>
           </div>
         </div>
@@ -600,54 +638,6 @@ function LiveTab({ data, loading, si, t }) {
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: 14 }}>
-        <button type="button" className="c2-collapse" onClick={() => setShowInputs((s) => !s)}>
-          <span style={cardTitle}>
-            <Fish size={17} color="#0e6bb3" /> {si ? `AI ආදාන ${inputs.length} සහ මූලාශ්‍ර` : `All ${inputs.length} AI inputs & sources`}
-          </span>
-          {showInputs ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-        </button>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-          {Object.entries(counts).map(([k, n]) => (
-            <span key={k} className="c2-badge" style={{ background: KIND_STYLE[k]?.bg, color: KIND_STYLE[k]?.fg, fontSize: 11 }}>
-              {KIND_STYLE[k]?.[si ? "si" : "en"] || k} · {n}
-            </span>
-          ))}
-        </div>
-        {showInputs && (
-          <div style={{ overflowX: "auto", marginTop: 10 }}>
-            <table className="c2-trend-table">
-              <thead>
-                <tr>
-                  <th style={{ textAlign: "left" }}>{si ? "ආදානය" : "Input"}</th>
-                  <th>{si ? "අගය" : "Value"}</th>
-                  <th style={{ textAlign: "left" }}>{si ? "වර්ගය" : "Kind"}</th>
-                  <th style={{ textAlign: "left" }}>{si ? "මූලාශ්‍රය" : "Source"}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {inputs.map((i) => (
-                  <tr key={i.name}>
-                    <td style={{ textAlign: "left", fontFamily: "monospace", fontSize: 11.5 }}>{i.name}</td>
-                    <td>{i.value ?? "--"}</td>
-                    <td style={{ textAlign: "left" }}>
-                      <span className="c2-badge" style={{ background: KIND_STYLE[i.kind]?.bg, color: KIND_STYLE[i.kind]?.fg, fontSize: 10.5 }}>
-                        {KIND_STYLE[i.kind]?.[si ? "si" : "en"] || i.kind}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: "left", fontSize: 11.5, color: "#52637a" }}>{i.source}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <div style={{ fontSize: 11.5, color: "#52637a", marginTop: 10, lineHeight: 1.5 }}>
-          {si
-            ? `SST සහ ධාරා: ${src.provider || "--"} (සජීවී වෙනස Copernicus ${src.copernicus_date} සිතියමට එකතු කර ඇත). ක්ලෝරෝෆිල් සඳහා නොමිලේ සජීවී මූලාශ්‍රයක් නැති නිසා අවසන් Copernicus අගය භාවිතා වේ.`
-            : `SST & currents: ${src.provider || "--"} (live change added to the Copernicus ${src.copernicus_date} field). Chlorophyll has no free live feed, so the latest Copernicus value is held.`}
-        </div>
-      </div>
     </>
   );
 }
@@ -669,7 +659,7 @@ function ExplainTab({ data, loading, si, t, activeZone, setActiveZone }) {
   const name = (g) => GROUP_LABEL[g.group]?.[si ? "si" : "en"] || g.group;
 
   const summary = si
-    ? `මෙම කලාපය "${levelText(z.pfz_level, t)}" ලෙස AI තීරණය කළේ ප්‍රධාන වශයෙන් ${pos.map(name).join(" සහ ") || "සාමාන්‍ය තත්ත්ව"} නිසායි.${neg.length ? ` ${name(neg[0])} සම්භාවිතාව ටිකක් අඩු කළා.` : ""}`
+    ? `මෙම කලාපය "${levelText(z.pfz_level, t)}" ලෙස පෙන්වීමට අපගේ තීරණයට වැඩිපුරම බලපෑවේ ${pos.map(name).join(" සහ ") || "සාමාන්‍ය තත්ත්ව"}.${neg.length ? ` ${name(neg[0])} සම්භාවිතාව ටිකක් අඩු කළා.` : ""}`
     : `The AI rated this zone "${levelText(z.pfz_level, t)}" mainly because of ${pos.map(name).join(" and ") || "average conditions"}.${neg.length ? ` ${name(neg[0])} pulled it down a little.` : ""}`;
 
   const facts = [
@@ -716,7 +706,11 @@ function ExplainTab({ data, loading, si, t, activeZone, setActiveZone }) {
         </div>
         <div className="c2-explain-summary">
           <Lightbulb size={20} color="#d97706" style={{ flexShrink: 0 }} />
-          <span>{summary}</span>
+          <span className="c2-summary-long">{summary}</span>
+          <span className="c2-summary-short">
+            {levelText(z.pfz_level, t)}: {pos.map(name).map((x) => x.replace(/\s*\(.*\)/, "")).join(", ") || (si ? "සාමාන්‍ය තත්ත්ව" : "normal conditions")} ↑
+            {neg.length ? ` · ${name(neg[0]).replace(/\s*\(.*\)/, "")} ↓` : ""}
+          </span>
         </div>
       </div>
 
@@ -724,10 +718,10 @@ function ExplainTab({ data, loading, si, t, activeZone, setActiveZone }) {
         <div className="c1-col-left">
           <div className="card">
             <h3 style={cardTitle}>
-              <Lightbulb size={17} color="#d97706" /> {si ? "AI තීරණයට බලපෑ දේ" : "What Drove The AI Decision"}
+              <Lightbulb size={17} color="#d97706" /> {si ? "අපගේ තීරණයට බලපෑ දේ" : "What Drove Our Decision"}
             </h3>
             <div style={cardSub}>
-              {si ? "කොළ = 'වැඩි' සම්භාවිතාව ඉහළ දැමුවා · රතු = අඩු කළා (XGBoost SHAP)" : "Green pushed towards High · red pushed away (XGBoost SHAP)"}
+              {si ? "කොළ = 'වැඩි' සම්භාවිතාව ඉහළ දැමුවා · රතු = අඩු කළා" : "Green pushed towards High · red pushed away"}
             </div>
             {groups.map((g) => {
               const Icon = GROUP_LABEL[g.group]?.icon || Fish;
@@ -801,10 +795,10 @@ function ExplainTab({ data, loading, si, t, activeZone, setActiveZone }) {
 
       <div className="card" style={{ marginTop: 14 }}>
         <h3 style={cardTitle}>
-          <Fish size={17} color="#0e6bb3" /> {si ? "AI මාදිලිය සාමාන්‍යයෙන් වැඩිපුර බලන්නේ" : "What The Model Relies On Overall"}
+          <Fish size={17} color="#0e6bb3" /> {si ? "අප සාමාන්‍යයෙන් වැඩිපුර බලන්නේ" : "What We Look At Most Overall"}
         </h3>
         <div style={cardSub}>
-          {data.model_info.model_name} · {si ? "නිරවද්‍යතාව" : "accuracy"} {(data.model_info.accuracy * 100).toFixed(1)}% · {si ? "අනාවැකිය" : "predicts"} t+1 {si ? "දින" : "day"}
+          {si ? "නිරවද්‍යතාව" : "accuracy"} {(data.model_info.accuracy * 100).toFixed(1)}% · {si ? "අනාවැකිය" : "predicts"} t+1 {si ? "දින" : "day"}
         </div>
         <div className="c2-importance">
           {(data.global_importance || []).map((g) => (
