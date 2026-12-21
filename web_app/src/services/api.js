@@ -83,8 +83,28 @@ export async function fetchTodayPrices(harbourName) {
   return res.data;
 }
 
+export async function fetchFuelModel(boatType) {
+  const res = await api.get("/c4/model", { params: { boatType } });
+  return res.data;
+}
+
+export async function saveFuelLog(payload) {
+  const res = await api.post("/c4/logs", payload);
+  return res.data;
+}
+
+export async function fetchFuelLogs() {
+  const res = await api.get("/c4/logs");
+  return res.data;
+}
+
+export async function deleteFuelLog(id) {
+  const res = await api.delete(`/c4/logs/${id}`);
+  return res.data;
+}
+
 export async function predictFuel(payload) {
-  const res = await api.post("/c4/fuel", payload);
+  const res = await api.post("/c4/fuel", payload, { timeout: 65000 });
   return res.data;
 }
 

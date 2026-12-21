@@ -4,7 +4,7 @@ Serves trained models for:
   - Component 1 (Sea Safety & Boat Risk Prediction) — LIVE
   - Component 2 (PFZ Fish Abundance) — ready to plug in next
   - Component 3 (Market Value & Perishability) — ready to plug in next
-  - Component 4 (Fuel Consumption) — placeholder
+  - Component 4 (Fuel Consumption) — LIVE (route wind/wave/currents + CEYPETCO price)
 
 Run:
     uvicorn ml_service.main:app --host 0.0.0.0 --port 8001 --reload
@@ -29,6 +29,7 @@ from component_1_sea_safety.backend.predict_c1 import SeaSafetyPredictor
 from component_1_sea_safety.backend.live_field import get_sea_field
 from component_1_sea_safety.backend.live_weather import LiveWeatherError
 from component_2_fish_abundance.backend.predict_c2 import PFZPredictor
+from component_2_fish_abundance.backend.live_ocean import get_live_ocean, interp_grid
 from component_3_market_value.backend.predict_c3 import MarketValuePredictor
 from component_4_fuel_consumption.backend.predict_c4 import FuelPredictor
 
@@ -114,17 +115,62 @@ def health() -> dict:
 
 class C4PredictRequest(BaseModel):
     boat_type: str = Field(..., examples=["DAY-B"])
-    distance_km: float = Field(..., gt=0, le=500, examples=[35])
+    distance_km: Optional[float] = Field(default=None, gt=0, le=500, examples=[35])
     heading_deg: float = Field(default=180.0, ge=0, le=360)
     round_trip: bool = Field(default=True)
     planned_speed_kmh: Optional[float] = Field(default=None, gt=0, le=60)
     harbour_name: Optional[str] = Field(default=None, examples=["Galle Fisheries Harbour"])
+    destination_mode: str = Field(default="manual", description="manual (distance + heading) | point (dest_lat/lon) | pfz (best C2 zone)")
+    dest_lat: Optional[float] = Field(default=None, ge=3, le=13)
+    dest_lon: Optional[float] = Field(default=None, ge=76, le=86)
+    fishing_hours: Optional[float] = Field(default=None, ge=0, le=72)
+    departure_offset_h: float = Field(default=0.0, ge=0, le=24)
+    force_refresh: bool = Field(default=False)
+    fuel_log_ratio: Optional[float] = Field(default=None, gt=0, le=10, description="Median actual/predicted litres from logged real trips")
+    fuel_log_n: Optional[int] = Field(default=None, ge=0)
 
 
 @app.post("/predict/c4")
 def predict_c4(req: C4PredictRequest) -> dict:
     if c4_predictor is None:
         raise HTTPException(status_code=503, detail="Component 4 model not loaded.")
+    errors: dict[str, str] = {}
+
+    # Live sea conditions along the route (C1 wind/wave grid, C2 currents grid)
+    weather = None
+    try:
+        weather = get_sea_field(force_refresh=req.force_refresh)
+    except Exception as exc:
+        errors["weather"] = str(exc)
+    ocean = None
+    try:
+        ocean = get_live_ocean(force_refresh=req.force_refresh)
+    except Exception as exc:
+        errors["currents"] = str(exc)
+
+    dest_lat, dest_lon = req.dest_lat, req.dest_lon
+    dest_info: dict = {}
+    mode = req.destination_mode
+    if mode == "pfz":
+        if c2_predictor is None:
+            raise HTTPException(status_code=503, detail="Component 2 model not loaded (needed for the best fishing zone).")
+        zones = c2_predictor.predict_zones(
+            boat_type=req.boat_type, harbour_name=req.harbour_name, top_k=5, safety_provider=_c1_safety_provider
+        )
+        best = zones.get("best_zone") or (zones.get("top_zones") or [None])[0]
+        if not best:
+            raise HTTPException(status_code=404, detail="No reachable fishing zone found for this boat.")
+        dest_lat, dest_lon = best["lat"], best["lon"]
+        dest_info = {
+            "pfz_level": best["pfz_level"],
+            "prob_high": best["prob_high"],
+            "safety": (best.get("safety") or {}).get("level"),
+        }
+    elif mode == "point" and (dest_lat is None or dest_lon is None):
+        raise HTTPException(status_code=400, detail="dest_lat and dest_lon are required for destination_mode=point.")
+    elif mode == "manual":
+        dest_lat = dest_lon = None
+
     try:
         return c4_predictor.predict(
             boat_type=req.boat_type,
@@ -133,11 +179,32 @@ def predict_c4(req: C4PredictRequest) -> dict:
             round_trip=req.round_trip,
             planned_speed_kmh=req.planned_speed_kmh,
             harbour_name=req.harbour_name,
+            dest_lat=dest_lat,
+            dest_lon=dest_lon,
+            destination_source=mode,
+            destination_info=dest_info,
+            fishing_hours=req.fishing_hours,
+            departure_offset_h=req.departure_offset_h,
+            weather=weather,
+            ocean=ocean,
+            ocean_interp=interp_grid,
+            live_errors=errors,
+            force_refresh=req.force_refresh,
+            fuel_log_ratio=req.fuel_log_ratio,
+            fuel_log_n=req.fuel_log_n,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"C4 prediction error: {exc}")
+
+
+@app.get("/meta/c4")
+def c4_metadata(boat_type: str = "DAY-B") -> dict:
+    """Training metrics (v1 vs v2) and physics response curves for the model tab."""
+    if c4_predictor is None:
+        raise HTTPException(status_code=503, detail="Component 4 model not loaded.")
+    return c4_predictor.model_report(boat_type)
 
 
 @app.get("/meta/c3")

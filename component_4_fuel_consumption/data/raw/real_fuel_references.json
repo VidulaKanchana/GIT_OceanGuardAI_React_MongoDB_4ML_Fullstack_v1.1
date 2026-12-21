@@ -1,0 +1,423 @@
+{
+  "description": "Real, published fuel-consumption evidence for Sri Lankan fishing boats. Used by preprocessing/calibrate_specs.py (role = calibration) to set the boat specs and physics, and by training/validate_real.py (role = validation) as an independent real-world check of the trained model. Every number carries its source id and a short quote/location so it can be cited in the report.",
+  "compiled_on": "2026-12-21",
+  "units_note": "1 knot = 1.852 km/h; 1 nautical mile (n mile) = 1.852 km.",
+  "sources": {
+    "BOBP_WP27": {
+      "title": "Reducing the fuel costs of small fishing boats (BOBP/WP/27)",
+      "publisher": "FAO / Bay of Bengal Programme (Gulbrandsen, O.)",
+      "year": 1986,
+      "type": "measured sea trials, Colombo harbour, Sri Lanka (1982-83)",
+      "url": "https://www.fao.org/4/ad967e/ad967e00.pdf",
+      "mirror": "https://bobpigo.org/publications/BOBP_WP_27.pdf"
+    },
+    "NARA_2016_SUBSIDY": {
+      "title": "Fuel Subsidy in Sri Lanka Fisheries: Data Analysis and Possible Improvements (uses NARA 2016 survey data)",
+      "publisher": "ResearchGate paper",
+      "year": 2019,
+      "type": "field survey averages",
+      "url": "https://www.researchgate.net/publication/337533303_Fuel_Subsidy_in_Sri_Lanka_Fisheries_Data_Analysis_and_Possible_Improvements"
+    },
+    "ECONOMYNEXT_FUEL_TRACKING": {
+      "title": "Sri Lanka fisheries ministry to launch fuel tracking for 35,000 vessels",
+      "publisher": "EconomyNext",
+      "year": 2025,
+      "type": "government fuel allowance",
+      "url": "https://economynext.com/sri-lanka-fisheries-ministry-to-launch-fuel-tracking-for-35000-vessels-265575/"
+    },
+    "SL_GUARDIAN_2022": {
+      "title": "Sri Lanka: Unbearable Kerosene Attack",
+      "publisher": "Sri Lanka Guardian",
+      "year": 2022,
+      "type": "fishers' reported daily use",
+      "url": "http://www.srilankaguardian.org/2022/08/sri-lanka-unbearable-kerosene-attack.html"
+    },
+    "SUNDAY_TIMES_2022": {
+      "title": "Multiple crises imperil lives and livelihoods",
+      "publisher": "The Sunday Times (Sri Lanka)",
+      "year": 2022,
+      "type": "fisher's reported daily use",
+      "url": "https://www.sundaytimes.lk/220306/news/multiple-crises-imperil-lives-and-livelihoods-475453.html"
+    },
+    "CEPA_2022": {
+      "title": "There is no change or hope for us: gendered impacts of crises on coastal communities",
+      "publisher": "Centre for Poverty Analysis (CEPA), Negombo fieldwork",
+      "year": 2022,
+      "type": "field interviews",
+      "url": "https://cepa.lk/blog/there-is-no-change-or-hope-for-us-gendered-impacts-of-crises-on-coastal-communities/"
+    },
+    "FAO_2024_MULTIDAY": {
+      "title": "Sri Lanka given diesel saving fishing boat technology, advanced cooling to cut fish loss (FAO project)",
+      "publisher": "EconomyNext / ICSF",
+      "year": 2024,
+      "type": "FAO project figures",
+      "url": "https://economynext.com/sri-lanka-given-diesel-saving-fishing-boat-tech-advanced-cooling-to-cut-fish-loss-fao-184884/",
+      "mirror": "https://icsf.net/newss/sri-lanka-given-diesel-saving-fishing-boat-technology-advanced-cooling-to-cut-fish-loss/"
+    },
+    "SLIIT_SOLAR_MULTIDAY": {
+      "title": "Feasibility on introducing an alternative solar powered propelling system for multi-day fishing boats in Sri Lanka",
+      "publisher": "ResearchGate paper",
+      "year": 2021,
+      "type": "study figures",
+      "url": "https://www.researchgate.net/publication/356734905_Feasibility_on_introducing_an_alternative_solar_powered_propelling_system_for_multi-day_fishing_boats_in_Sri_Lanka"
+    },
+    "CENSUS_2007": {
+      "title": "Census of Fishing Boats 2006/2007 (Final Report)",
+      "publisher": "Ministry of Fisheries and Aquatic Resources, Sri Lanka",
+      "year": 2007,
+      "type": "national boat census",
+      "url": "https://www.fisheries.gov.lk/web/images/downloads/pdfs/census_of_fishing_boat.pdf"
+    },
+    "IOTC_2023_SL": {
+      "title": "IOTC-2023-SC26-NR25E Sri Lanka National Report",
+      "publisher": "Indian Ocean Tuna Commission",
+      "year": 2023,
+      "type": "official fleet statistics",
+      "url": "https://iotc.org/sites/default/files/documents/2023/11/IOTC-2023-SC26-NR25E_Sri_Lanka.pdf"
+    },
+    "CEYPETCO_API": {
+      "title": "Ceylon Petroleum Corporation - active fuel prices",
+      "publisher": "CEYPETCO",
+      "year": 2026,
+      "type": "live official prices (fetched by the app)",
+      "url": "https://api.ceypetco.gov.lk/api/admin/fuel-prices/active?limit=100"
+    }
+  },
+  "engine_trials": {
+    "role": "calibration",
+    "note": "Measured in calm water inside Colombo harbour breakwater: trailing-log speed, stopwatch timing of 100 cc of fuel. Loading 400 kg for the outboard boats.",
+    "records": [
+      {
+        "id": "T1",
+        "source": "BOBP_WP27",
+        "boat": "18 ft (5.5 m) FRP, Yamaha 8BK 7 hp kerosene outboard",
+        "maps_to": "OFRP",
+        "engine_class": "outboard",
+        "displacement_loaded_t": 1.5,
+        "engine_hp": 7,
+        "speed_kn": 5.5,
+        "l_per_h": 2.6,
+        "condition": "calm",
+        "quote": "this boat has a fuel consumption of about 2.60 l/h at a cruising speed of 5.5 kn",
+        "location": "Appendix 1"
+      },
+      {
+        "id": "T2",
+        "source": "BOBP_WP27",
+        "boat": "18 ft (5.5 m) FRP, Yamaha 8BK 7 hp kerosene outboard",
+        "maps_to": "OFRP",
+        "engine_class": "outboard",
+        "displacement_loaded_t": 1.5,
+        "engine_hp": 7,
+        "speed_kn": 6.0,
+        "l_per_nmile": 0.52,
+        "condition": "calm",
+        "quote": "reduces the fuel consumption from 0.73 l/n mile to 0.52 l/n mile",
+        "location": "Part II, 2.1"
+      },
+      {
+        "id": "T3",
+        "source": "BOBP_WP27",
+        "boat": "18 ft (5.5 m) FRP, Yamaha 15AK 12 hp kerosene outboard",
+        "maps_to": "OFRP",
+        "engine_class": "outboard",
+        "displacement_loaded_t": 1.5,
+        "engine_hp": 12,
+        "speed_kn": 9.0,
+        "l_per_nmile": 0.73,
+        "condition": "calm",
+        "quote": "reduces the fuel consumption from 0.73 l/n mile to 0.52 l/n mile",
+        "location": "Part II, 2.1"
+      },
+      {
+        "id": "T4",
+        "source": "BOBP_WP27",
+        "boat": "SRL-17 outrigger canoe (8.0 m), 7 hp kerosene outboard",
+        "maps_to": "MTRB",
+        "engine_class": "outboard",
+        "displacement_loaded_t": 0.64,
+        "engine_hp": 7,
+        "speed_kn": 6.0,
+        "l_per_nmile": 0.39,
+        "condition": "calm",
+        "derived": "25% lower than T2 (0.52 x 0.75)",
+        "quote": "The SRL-17 outrigger canoe with the 7 hp engine has 25% lower fuel consumption than the 18 ft boat at a speed of 6.0 kn",
+        "location": "Part II, 2.1"
+      },
+      {
+        "id": "T5",
+        "source": "BOBP_WP27",
+        "boat": "SRL-17 outrigger canoe (8.0 m), 12 hp kerosene outboard",
+        "maps_to": "MTRB",
+        "engine_class": "outboard",
+        "displacement_loaded_t": 0.64,
+        "engine_hp": 12,
+        "speed_kn": 9.0,
+        "l_per_nmile": 0.489,
+        "condition": "calm",
+        "derived": "33% lower than T3 (0.73 x 0.67)",
+        "quote": "The SRL-17 outrigger canoe with the 12 hp engine has 33% lower fuel consumption than the 18 ft boat at a speed of 9.0 kn",
+        "location": "Part II, 2.1"
+      }
+    ]
+  },
+  "displacement_power_curve": {
+    "role": "calibration",
+    "source": "BOBP_WP27",
+    "boat": "8 m waterline, 3.5 t displacement inboard diesel boat, service condition (power-speed diagram, 0.25 l/hp/h)",
+    "maps_to": [
+      "DAY-B",
+      "IMUL"
+    ],
+    "location": "Part I, 2.1 (worked example of Fig. 1)",
+    "points": [
+      {
+        "speed_kn": 5.0,
+        "hp_per_t": 1.9,
+        "hp": 6.7,
+        "l_per_h": 1.7
+      },
+      {
+        "speed_kn": 5.5,
+        "hp_per_t": 2.3,
+        "hp": 8.0,
+        "l_per_h": 2.0
+      },
+      {
+        "speed_kn": 6.0,
+        "hp_per_t": 3.0,
+        "hp": 10.5,
+        "l_per_h": 2.6
+      },
+      {
+        "speed_kn": 6.5,
+        "hp_per_t": 4.0,
+        "hp": 14.0,
+        "l_per_h": 3.5
+      },
+      {
+        "speed_kn": 7.0,
+        "hp_per_t": 5.5,
+        "hp": 19.2,
+        "l_per_h": 4.8
+      },
+      {
+        "speed_kn": 7.5,
+        "hp_per_t": 7.2,
+        "hp": 25.2,
+        "l_per_h": 6.3
+      }
+    ]
+  },
+  "service_condition_addition": {
+    "role": "calibration",
+    "source": "BOBP_WP27",
+    "note": "Extra power (and fuel) needed because of wind and waves in normal service compared with the calm-water trials.",
+    "quote": "Increases due to waves and wind in service condition",
+    "location": "Part II, 2.3",
+    "points": [
+      {
+        "speed_kn": 5.0,
+        "add_hp_per_t": 1.0
+      },
+      {
+        "speed_kn": 6.0,
+        "add_hp_per_t": 1.2
+      },
+      {
+        "speed_kn": 7.0,
+        "add_hp_per_t": 1.5
+      }
+    ]
+  },
+  "inboard_28ft_vs_new_designs": {
+    "role": "calibration",
+    "source": "BOBP_WP27",
+    "boat": "Standard Sri Lankan 28 ft (8.5 m) day/overnight boat, 30 hp inboard diesel, 3.2 t loaded",
+    "maps_to": "DAY-B",
+    "facts": {
+      "displacement_loaded_t": 3.2,
+      "engine_hp": 30,
+      "max_range_nmile": 30,
+      "new_design_saving_at_6_5kn_pct": [
+        38,
+        40
+      ],
+      "speed_7_5_to_6_5_saving_pct_calm": 40,
+      "speed_7_5_to_6_5_saving_pct_service": 32
+    },
+    "quotes": [
+      "This boat is used for overnight fishing, mainly with large mesh driftnets up to 30 n miles from the shore.",
+      "At a speed of 6.5 kn the SRL-14 has a fuel saving of 38% and the SRL-15 a fuel saving of 40% compared with the existing 28 ft boat."
+    ],
+    "location": "Part II, 1 and 2.2"
+  },
+  "specific_fuel_consumption": {
+    "role": "calibration",
+    "source": "BOBP_WP27",
+    "location": "Part I, 2.5",
+    "inboard_diesel_l_per_hp_h": 0.25,
+    "outboard_petrol_kerosene_l_per_hp_h": [
+      0.5,
+      0.6
+    ],
+    "operating_guideline": "install <= 5 hp per tonne, operate at about 3 hp per tonne (about 60% load)"
+  },
+  "fleet_facts": [
+    {
+      "id": "F1",
+      "role": "calibration",
+      "source": "CENSUS_2007",
+      "maps_to": "IMUL",
+      "fact": "Over 55% of multi-day boats use 45-74 hp engines",
+      "engine_hp_range": [
+        45,
+        74
+      ]
+    },
+    {
+      "id": "F2",
+      "role": "calibration",
+      "source": "BOBP_WP27",
+      "maps_to": "OFRP",
+      "fact": "18 ft FRP outboard boats gillnet mainly within 10 n miles of the shore",
+      "max_one_way_km": 18.5
+    },
+    {
+      "id": "F3",
+      "role": "calibration",
+      "source": "BOBP_WP27",
+      "maps_to": "DAY-B",
+      "fact": "28 ft inboard boats fish up to 30 n miles from shore",
+      "max_one_way_km": 55.6
+    },
+    {
+      "id": "F4",
+      "role": "validation",
+      "source": "IOTC_2023_SL",
+      "maps_to": "IMUL",
+      "fact": "EEZ multi-day boats (8-10.3 m): about 52% make 1-10 day trips, the rest 10-30 days; high-seas boats average 30-60 days",
+      "trip_days": {
+        "eez": [
+          1,
+          30
+        ],
+        "high_seas": [
+          30,
+          60
+        ]
+      }
+    },
+    {
+      "id": "F5",
+      "role": "calibration",
+      "source": "ECONOMYNEXT_FUEL_TRACKING",
+      "maps_to": [
+        "OFRP",
+        "MTRB"
+      ],
+      "fact": "Small one-day boats mostly run outboards on kerosene and need petrol only to start the engine"
+    }
+  ],
+  "field_observations": {
+    "role": "validation",
+    "note": "Independent real-world totals. Not used to fit anything; the trained model is checked against them in training/validate_real.py. 'reported' = the figure as reported by the source (paraphrased where the original text was not available verbatim); BOBP 'quote' fields are verbatim.",
+    "records": [
+      {
+        "id": "V1",
+        "source": "NARA_2016_SUBSIDY",
+        "maps_to": "OFRP",
+        "unit": "litres_per_trip",
+        "value": 45,
+        "fuel": "Kerosene",
+        "reported": "Average fuel consumption for small-scale fishing boats was 45 litre per trip"
+      },
+      {
+        "id": "V2",
+        "source": "ECONOMYNEXT_FUEL_TRACKING",
+        "maps_to": "OFRP",
+        "unit": "litres_per_day",
+        "value": 25,
+        "fuel": "Kerosene",
+        "reported": "a daily allowance of 25 liters per boat"
+      },
+      {
+        "id": "V3",
+        "source": "SL_GUARDIAN_2022",
+        "maps_to": "OFRP",
+        "unit": "litres_per_day",
+        "range": [
+          10,
+          40
+        ],
+        "fuel": "Kerosene",
+        "reported": "30 to 40 litres of kerosene per day, and no less than 10 litres if they are doing near shore fishing"
+      },
+      {
+        "id": "V4",
+        "source": "SUNDAY_TIMES_2022",
+        "maps_to": "OFRP",
+        "unit": "litres_per_day",
+        "range": [
+          10,
+          20
+        ],
+        "fuel": "Kerosene",
+        "reported": "a small boat needs up to 20 litres of kerosene per day",
+        "caveat": "Source says 'small boat'; in Sri Lanka this usually means the outboard FRP boat (OFRP)."
+      },
+      {
+        "id": "V5",
+        "source": "NARA_2016_SUBSIDY",
+        "maps_to": "DAY-B",
+        "unit": "litres_per_trip",
+        "value": 91,
+        "fuel": "Auto Diesel",
+        "caveat": "Grouping is 'large-scale' boats; multi-day boats use thousands of litres, so this average is taken as the one-day inboard (IDAY) class.",
+        "reported": "Large scale fishing boats consumed 91 litres of diesel per trip"
+      },
+      {
+        "id": "V6",
+        "source": "CEPA_2022",
+        "maps_to": "DAY-B",
+        "unit": "litres_per_trip",
+        "value": 40,
+        "fuel": "Auto Diesel",
+        "reported": "about 40 litres for a one-day boat"
+      },
+      {
+        "id": "V7",
+        "source": "FAO_2024_MULTIDAY",
+        "maps_to": "IMUL",
+        "unit": "litres_per_trip",
+        "range": [
+          8000,
+          11000
+        ],
+        "fuel": "Auto Diesel",
+        "reported": "multi-day boats typically use between 8,000 and 11,000 liters of diesel a trip"
+      },
+      {
+        "id": "V8",
+        "source": "SLIIT_SOLAR_MULTIDAY",
+        "maps_to": "IMUL",
+        "unit": "litres_per_trip",
+        "range": [
+          7000,
+          12000
+        ],
+        "fuel": "Auto Diesel",
+        "reported": "7,000-12,000 litres of diesel per trip"
+      },
+      {
+        "id": "V9",
+        "source": "CEPA_2022",
+        "maps_to": "IMUL",
+        "unit": "litres_per_trip",
+        "value": 8000,
+        "fuel": "Auto Diesel",
+        "reported": "around 8,000 litres for a multi-day boat"
+      }
+    ]
+  }
+}

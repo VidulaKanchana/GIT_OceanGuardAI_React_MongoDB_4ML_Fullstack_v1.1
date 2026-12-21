@@ -19,6 +19,9 @@ import {
   fetchTodayPrices,
   getCachedC1,
   predictFuel,
+  saveFuelLog,
+  fetchFuelLogs,
+  deleteFuelLog,
   predictMarketValue,
   predictSeaSafety,
 } from "./services/api";
@@ -107,7 +110,7 @@ export default function App() {
   const activeTab =
     path === "/fishing" ? "c2" : path === "/market" ? "c3" : path === "/fuel" ? "c4" : "c1";
 
-  const hasSidebar = ["c1", "c2", "c3"].includes(activeTab);
+  const hasSidebar = ["c1", "c2", "c3", "c4"].includes(activeTab);
   const closeDrawer = () => setDrawerOpen(false);
 
   // Close the drawer on page change and with the Escape key
@@ -447,6 +450,10 @@ export default function App() {
               lang={lang}
               t={t}
               predictFuel={predictFuel}
+              fetchFishingZones={fetchFishingZones}
+              fuelLogApi={{ save: saveFuelLog, list: fetchFuelLogs, remove: deleteFuelLog }}
+              sidebarOpen={drawerOpen}
+              onSidebarClose={closeDrawer}
             />
           )}
         </AnimatePresence>
