@@ -39,8 +39,13 @@ export async function updateProfile(payload) {
 }
 
 export async function predictSeaSafety(payload) {
-  const res = await api.post("/c1/safety", payload);
+  const res = await api.post("/c1/safety", payload, { timeout: 30000 });
   localStorage.setItem("og_last_c1", JSON.stringify(res.data));
+  return res.data;
+}
+
+export async function fetchSeaField(forceRefresh = false) {
+  const res = await api.get("/c1/field", { params: forceRefresh ? { refresh: "1" } : {}, timeout: 50000 });
   return res.data;
 }
 
@@ -60,6 +65,16 @@ export function getCachedC1() {
 
 export async function fetchFishingZones(payload) {
   const res = await api.post("/c2/zones", payload);
+  return res.data;
+}
+
+export async function predictMarketValue(payload) {
+  const res = await api.post("/c3/market", payload);
+  return res.data;
+}
+
+export async function fetchTodayPrices(harbourName) {
+  const res = await api.get("/c3/prices", { params: { harbourName } });
   return res.data;
 }
 

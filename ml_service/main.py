@@ -13,6 +13,7 @@ Run:
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -25,10 +26,13 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from component_1_sea_safety.backend.predict_c1 import SeaSafetyPredictor
+from component_1_sea_safety.backend.live_field import get_sea_field
+from component_1_sea_safety.backend.live_weather import LiveWeatherError
 from component_2_fish_abundance.backend.predict_c2 import PFZPredictor
+from component_3_market_value.backend.predict_c3 import MarketValuePredictor
 
 
-app = FastAPI(title="OceanGuard AI ML Service", version="2.0.0")
+app = FastAPI(title="OceanGuard AI ML Service", version="3.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -39,18 +43,34 @@ app.add_middleware(
 
 c1_predictor: Optional[SeaSafetyPredictor] = None
 c2_predictor: Optional[PFZPredictor] = None
+c3_predictor: Optional[MarketValuePredictor] = None
 
 
 @app.on_event("startup")
 def load_models() -> None:
-    global c1_predictor, c2_predictor
+    global c1_predictor, c2_predictor, c3_predictor
     c1_predictor = SeaSafetyPredictor()
     print("[ML Service] Component 1 SeaSafetyPredictor loaded cleanly.")
+
+    # Warm the live sea-map cache in the background (multi-location fetch can take ~30 s)
+    def _prefetch_field() -> None:
+        try:
+            get_sea_field()
+            print("[ML Service] Live sea map cache warmed.")
+        except Exception as exc:  # network issues must not block startup
+            print(f"[ML Service] WARN: sea map prefetch failed: {exc}")
+
+    threading.Thread(target=_prefetch_field, daemon=True).start()
     try:
         c2_predictor = PFZPredictor()
         print("[ML Service] Component 2 PFZPredictor loaded cleanly.")
     except Exception as exc:
         print(f"[ML Service] WARN: Could not load Component 2 predictor: {exc}")
+    try:
+        c3_predictor = MarketValuePredictor()
+        print("[ML Service] Component 3 MarketValuePredictor loaded cleanly.")
+    except Exception as exc:
+        print(f"[ML Service] WARN: Could not load Component 3 predictor: {exc}")
 
 
 class C1PredictRequest(BaseModel):
@@ -59,6 +79,8 @@ class C1PredictRequest(BaseModel):
     lon: Optional[float] = Field(default=None, examples=[80.2300])
     harbour_name: Optional[str] = Field(default=None, examples=["Galle Fisheries Harbour"])
     timestamp: Optional[str] = Field(default=None, examples=["2026-12-20T08:00:00"])
+    use_live: bool = Field(default=True, description="Use live Open-Meteo weather (falls back to offline ERA5).")
+    force_refresh: bool = Field(default=False, description="Bypass the 10-minute live-weather cache.")
 
 
 @app.get("/health")
@@ -68,8 +90,49 @@ def health() -> dict:
         "models_loaded": {
             "component_1_sea_safety": c1_predictor is not None,
             "component_2_fish_abundance": c2_predictor is not None,
+            "component_3_market_value": c3_predictor is not None,
         },
     }
+
+
+@app.get("/meta/c3")
+def c3_metadata() -> dict:
+    if c3_predictor is None:
+        raise HTTPException(status_code=503, detail="Component 3 models not loaded.")
+    return c3_predictor.get_metadata()
+
+
+@app.get("/prices/c3")
+def c3_today_prices(harbour_name: Optional[str] = None) -> dict:
+    if c3_predictor is None:
+        raise HTTPException(status_code=503, detail="Component 3 models not loaded.")
+    return c3_predictor.get_today_prices(harbour_name=harbour_name)
+
+
+class C3PredictRequest(BaseModel):
+    species: str = Field(..., examples=["Kelawalla"])
+    catch_weight_kg: float = Field(..., gt=0, examples=[120])
+    storage_mode: str = Field(default="Proper_Crushed_Ice_0C")
+    hours_since_landing: float = Field(default=6.0, ge=0, le=300)
+    harbour_name: Optional[str] = Field(default=None, examples=["Galle Fisheries Harbour"])
+
+
+@app.post("/predict/c3")
+def predict_c3(req: C3PredictRequest) -> dict:
+    if c3_predictor is None:
+        raise HTTPException(status_code=503, detail="Component 3 models not loaded.")
+    try:
+        return c3_predictor.predict(
+            species=req.species,
+            catch_weight_kg=req.catch_weight_kg,
+            storage_mode=req.storage_mode,
+            hours_since_landing=req.hours_since_landing,
+            harbour_name=req.harbour_name,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"C3 prediction error: {exc}")
 
 
 class C2PredictRequest(BaseModel):
@@ -110,6 +173,15 @@ def c1_metadata() -> dict:
     }
 
 
+@app.get("/field/c1")
+def c1_sea_field(force_refresh: bool = False) -> dict:
+    """Live wind & wave grid around Sri Lanka (next 24 h, every 3 h) for the Map View tab."""
+    try:
+        return get_sea_field(force_refresh=force_refresh)
+    except LiveWeatherError as exc:
+        raise HTTPException(status_code=503, detail=f"Live sea field unavailable: {exc}")
+
+
 @app.post("/predict/c1")
 def predict_c1(req: C1PredictRequest) -> dict:
     if c1_predictor is None:
@@ -121,6 +193,8 @@ def predict_c1(req: C1PredictRequest) -> dict:
             lon=req.lon,
             harbour_name=req.harbour_name,
             timestamp=req.timestamp,
+            use_live=req.use_live,
+            force_refresh=req.force_refresh,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

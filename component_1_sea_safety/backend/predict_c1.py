@@ -17,13 +17,18 @@ Builds all 40 features expected by `component1_sea_safety_model.joblib` and retu
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import joblib
 import numpy as np
 import pandas as pd
+
+try:  # package import (ml_service) or direct script import
+    from .live_weather import LiveWeatherError, get_live_features
+except ImportError:  # pragma: no cover
+    from live_weather import LiveWeatherError, get_live_features
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -34,6 +39,26 @@ THRESHOLDS_PATH = C1_DIR / "data" / "raw" / "boat_thresholds.json"
 HARBOURS_PATH = C1_DIR / "data" / "raw" / "habour.json"
 
 EARTH_RADIUS_KM = 6371.0
+
+# Where each of the 40 model inputs comes from (used for the Live Data tab)
+STATIC_INPUTS = {
+    "latitude": "Nearest ERA5 ocean grid cell to GPS / harbour",
+    "longitude": "Nearest ERA5 ocean grid cell to GPS / harbour",
+    "dist_to_nearest_harbour_km": "GPS / harbour vs habour.json",
+    "boat_code_id": "User boat type",
+    "max_safe_wind_kmh": "boat_thresholds.json",
+    "max_safe_wave_m": "boat_thresholds.json",
+}
+CLOCK_INPUTS = {
+    "month", "day_of_year", "hour", "is_daytime",
+    "month_sin", "month_cos", "hour_sin", "hour_cos", "season_id",
+}
+DERIVED_INPUTS = {
+    "hmax", "wind_gust_kmh_diff1", "hmax_diff1", "swh_est_diff1",
+    "wind_gust_kmh_roll3_mean", "hmax_roll3_mean", "swh_est_roll3_mean",
+}
+# Live values a source may not provide -> ERA5 grid-cell median (same as preprocessing)
+MEDIAN_FILL_COLS = ["cbh", "shww_filled", "mpww", "cp", "mntpr"]
 
 
 def haversine_km(lat1: float, lon1: float, lat2: np.ndarray, lon2: np.ndarray) -> np.ndarray:
@@ -82,6 +107,25 @@ class SeaSafetyPredictor:
         self.grid_lats = self.grid_pts["latitude"].to_numpy()
         self.grid_lons = self.grid_pts["longitude"].to_numpy()
 
+        # Per-grid-cell medians of *observed* values, for gaps in live data
+        obs = self.df_ocean.copy()
+        obs.loc[obs["cbh_is_missing"] == 1, "cbh"] = np.nan
+        obs.loc[obs["has_direct_shww"] == 0, "shww_filled"] = np.nan
+        self.grid_medians = obs.groupby(["latitude", "longitude"])[MEDIAN_FILL_COLS].median()
+        self.global_medians = obs[MEDIAN_FILL_COLS].median()
+
+    @staticmethod
+    def _input_source(name: str, is_live: bool, live_sources: dict) -> dict[str, str]:
+        if name in STATIC_INPUTS:
+            return {"kind": "static", "source": STATIC_INPUTS[name]}
+        if name in CLOCK_INPUTS:
+            return {"kind": "clock", "source": "Current date & time (UTC)"}
+        if name == "current_risk_ratio":
+            return {"kind": "derived", "source": "max(gust / boat limit, wave / boat limit)"}
+        if is_live and name in live_sources:
+            return live_sources[name]
+        return {"kind": "offline", "source": "ERA5 history (same month & hour)"}
+
     def get_harbours(self) -> list[dict]:
         return self.harbours
 
@@ -113,6 +157,8 @@ class SeaSafetyPredictor:
         lon: float | None = None,
         harbour_name: str | None = None,
         timestamp: str | None = None,
+        use_live: bool = True,
+        force_refresh: bool = False,
     ) -> dict[str, Any]:
         boat_code = boat_type.upper()
         if boat_code not in self.boat_thresholds:
@@ -130,9 +176,52 @@ class SeaSafetyPredictor:
             lat, lon = float(self.harbours[0]["lat"]), float(self.harbours[0]["lon"])
             resolved_harbour = self.harbours[0]["name"]
 
-        dt = datetime.fromisoformat(timestamp.replace("Z", "+00:00")) if timestamp else datetime.now()
+        dt = datetime.fromisoformat(timestamp.replace("Z", "+00:00")) if timestamp else datetime.now(timezone.utc)
+        if dt.tzinfo is None:
+            dt = dt.astimezone()  # treat naive timestamps as server-local time
+        dt = dt.astimezone(timezone.utc)  # ERA5 training features are in UTC
         grid_lat, grid_lon, grid_dist_km = self._find_nearest_ocean_point(lat, lon)
-        row = self._find_matching_row(grid_lat, grid_lon, dt)
+
+        # 1) Live weather (Open-Meteo) -> 2) offline ERA5 seasonal lookup fallback
+        live = None
+        live_error = None
+        if use_live:
+            try:
+                # Weather at the ERA5 grid cell the model uses (consistent with training,
+                # avoids coastline artefacts); cloud base from the airport nearest the user.
+                live = get_live_features(
+                    grid_lat, grid_lon, dt, fallback_point=(lat, lon), metar_point=(lat, lon),
+                    force_refresh=force_refresh,
+                )
+            except LiveWeatherError as exc:
+                live_error = str(exc)
+        input_sources: dict[str, dict[str, str]] = {}
+        if live is not None:
+            feats = dict(live["features"])
+            for name, src in live["sources"].items():
+                input_sources[name] = {"kind": "derived" if name in DERIVED_INPUTS else "live", "source": src}
+            fill_map = {"cbh": "cbh", "shww_filled": "shww_filled", "mpww": "mpww", "mpww_lag1": "mpww",
+                        "cp": "cp", "cp_lag1": "cp", "mntpr": "mntpr"}
+            for name, col in fill_map.items():
+                if feats.get(name) is not None:
+                    continue
+                med = self.grid_medians.loc[(grid_lat, grid_lon), col] if (grid_lat, grid_lon) in self.grid_medians.index else np.nan
+                if pd.isna(med):
+                    med = self.global_medians[col]
+                feats[name] = float(med)
+                clear_sky = name == "cbh" and feats.get("cbh_is_missing") == 1 and "clear sky" in input_sources[name]["source"]
+                input_sources[name] = {
+                    # Clear sky is a real live observation; ERA5 training filled it the same way
+                    "kind": "live" if clear_sky else "fallback",
+                    "source": f"{input_sources[name]['source']} -> ERA5 grid-cell median (same as training)",
+                }
+            for name in ("mwd_sin", "mwd_cos"):
+                if feats.get(name) is None:
+                    feats[name] = 0.0
+                    input_sources[name] = {"kind": "fallback", "source": "No wave direction -> 0 (same as training)"}
+            row = pd.Series(feats)
+        else:
+            row = self._find_matching_row(grid_lat, grid_lon, dt.replace(tzinfo=None))
 
         boat_spec = self.boat_thresholds[boat_code]
         max_wind = float(boat_spec["max_safe_wind_kmh"])
@@ -206,9 +295,40 @@ class SeaSafetyPredictor:
         probs = {self.label_map[i]: round(float(p) * 100.0, 1) for i, p in enumerate(proba)}
         confidence = max(probs.values())
 
+        # Same live weather, every boat type (one batched model call) for the Boat Limits tab
+        all_rows = []
+        for code, spec in self.boat_thresholds.items():
+            w_lim, h_lim = float(spec["max_safe_wind_kmh"]), float(spec["max_safe_wave_m"])
+            all_rows.append({
+                **feature_dict,
+                "boat_code_id": self.boat_code_map[code],
+                "max_safe_wind_kmh": w_lim,
+                "max_safe_wave_m": h_lim,
+                "current_risk_ratio": max(wind_gust_kmh / w_lim, swh_est_m / h_lim),
+            })
+        X_all = pd.DataFrame(all_rows)[self.feature_columns]
+        all_codes = self.model.predict(X_all)
+        all_proba = self.model.predict_proba(X_all)
+        all_boats = []
+        for (code, spec), c, pr in zip(self.boat_thresholds.items(), all_codes, all_proba):
+            all_boats.append({
+                "code": code,
+                "name": spec["name"],
+                "length_ft": spec.get("length_ft"),
+                "range": spec.get("range"),
+                "max_safe_wind_kmh": float(spec["max_safe_wind_kmh"]),
+                "max_safe_wave_m": float(spec["max_safe_wave_m"]),
+                "wind_ratio": round(wind_gust_kmh / float(spec["max_safe_wind_kmh"]), 3),
+                "wave_ratio": round(swh_est_m / float(spec["max_safe_wave_m"]), 3),
+                "risk_code": int(c),
+                "risk_level": self.label_map[int(c)],
+                "confidence_pct": round(float(max(pr)) * 100.0, 1),
+            })
+
         return {
             "boat_type": boat_code,
             "boat_name": boat_spec["name"],
+            "all_boats": all_boats,
             "limits": {
                 "max_safe_wind_kmh": max_wind,
                 "max_safe_wave_m": max_wave,
@@ -223,6 +343,27 @@ class SeaSafetyPredictor:
                 "grid_distance_km": round(grid_dist_km, 2),
             },
             "timestamp": dt.isoformat(timespec="minutes"),
+            "data_source": (
+                {
+                    "mode": "live",
+                    "provider": live["provider"],
+                    "observed_at": live["observed_utc"],
+                    "fetched_at": live["fetched_at"],
+                    "next_refresh_at": live["next_refresh_at"],
+                    "query_lat": live["query_lat"],
+                    "query_lon": live["query_lon"],
+                    "trend": live.get("trend", []),
+                    "metar": live.get("metar"),
+                }
+                if live is not None
+                else {
+                    "mode": "era5_offline",
+                    "provider": "ERA5 historical (same month & hour)",
+                    "observed_at": pd.Timestamp(row["valid_time"]).isoformat() + "Z" if "valid_time" in row else None,
+                    "fetched_at": None,
+                    "live_error": live_error,
+                }
+            ),
             "forecast_horizon": "Next 4 hours (t+4h)",
             "risk_code": pred_code,
             "risk_level": risk_level,
@@ -235,7 +376,16 @@ class SeaSafetyPredictor:
                 "wave_period_s": round(float(row["mpww"]), 1),
                 "cloud_base_m": round(float(row["cbh"]), 0),
                 "monsoon_season": season,
+                **(live["display"] if live is not None else {}),
             },
+            "model_inputs": [
+                {
+                    "name": k,
+                    "value": round(float(v), 4),
+                    **self._input_source(k, live is not None, input_sources),
+                }
+                for k, v in feature_dict.items()
+            ],
             "model_info": {
                 "model_name": self.bundle["model_name"],
                 "accuracy": self.bundle["metrics"][self.bundle["model_name"]]["accuracy"],
