@@ -39,8 +39,13 @@ export async function updateProfile(payload) {
 }
 
 export async function predictSeaSafety(payload) {
-  const res = await api.post("/c1/safety", payload);
+  const res = await api.post("/c1/safety", payload, { timeout: 30000 });
   localStorage.setItem("og_last_c1", JSON.stringify(res.data));
+  return res.data;
+}
+
+export async function fetchSeaField(forceRefresh = false) {
+  const res = await api.get("/c1/field", { params: forceRefresh ? { refresh: "1" } : {}, timeout: 50000 });
   return res.data;
 }
 

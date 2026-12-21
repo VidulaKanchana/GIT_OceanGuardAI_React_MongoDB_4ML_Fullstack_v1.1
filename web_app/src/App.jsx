@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Compass, Fish, Fuel, Store, User } from "lucide-react";
+import { Compass, Fish, Fuel, LogOut, Menu, Settings, Ship, Store, User, X } from "lucide-react";
 import SeaSafetyScreen from "@c1/SeaSafetyScreen";
 import FishingMapScreen from "@c2/FishingMapScreen";
 import MarketValueScreen from "@c3/MarketValueScreen";
@@ -13,6 +13,7 @@ import {
   fetchFishingZones,
   fetchMe,
   fetchSafetyHistory,
+  fetchSeaField,
   fetchTodayPrices,
   getCachedC1,
   predictMarketValue,
@@ -37,6 +38,10 @@ export default function App() {
   const [harbours, setHarbours] = useState([]);
   const [path, setPath] = useState(() => window.location.pathname || "/login");
   const [showProfile, setShowProfile] = useState(false);
+  // Quick menu under the profile icon: language + boat type (instant), settings, logout
+  const [showQuick, setShowQuick] = useState(false);
+  // Mobile slide-in drawer for each page's sidebar (safety / fishing / market)
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const t = translations[lang] || translations.en;
 
@@ -98,6 +103,21 @@ export default function App() {
 
   const activeTab =
     path === "/fishing" ? "c2" : path === "/market" ? "c3" : path === "/fuel" ? "c4" : "c1";
+
+  const hasSidebar = ["c1", "c2", "c3"].includes(activeTab);
+  const closeDrawer = () => setDrawerOpen(false);
+
+  // Close the drawer on page change and with the Escape key
+  useEffect(() => {
+    setDrawerOpen(false);
+    setShowQuick(false);
+  }, [path]);
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const onKey = (e) => e.key === "Escape" && setDrawerOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
 
   const goTab = (key) => {
     const routeMap = { c1: "/safety", c2: "/fishing", c3: "/market", c4: "/fuel" };
@@ -213,11 +233,24 @@ export default function App() {
     <div className={`mobile-shell ${lang === "si" ? "lang-si" : ""}`}>
       {/* Top App Bar */}
       <header className="topbar">
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <OceanGuardLogo size={38} />
+        <div className="topbar-brand">
+          {hasSidebar && (
+            <button
+              type="button"
+              className="topbar-menu-btn"
+              aria-label={lang === "si" ? "මෙනුව" : "Menu"}
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen((o) => !o)}
+            >
+              {drawerOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          )}
+          <span className="topbar-logo">
+            <OceanGuardLogo size={38} />
+          </span>
           <div>
-            <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: -0.2 }}>{t.appName}</div>
-            <div style={{ fontSize: 11, opacity: 0.88 }}>
+            <div className="topbar-title">{t.appName}</div>
+            <div className="topbar-sub">
               {user.boatType} · {user.homeHarbour.replace(" Fisheries Harbour", "")}
             </div>
           </div>
@@ -242,9 +275,10 @@ export default function App() {
             <span>{t.navFuel}</span>
           </button>
         </nav>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div className="topbar-actions">
           {/* Global Boat Type Dropdown (Top-Right across all pages) */}
           <select
+            className="topbar-boat-select"
             aria-label="Boat type"
             value={user.boatType}
             onChange={(e) => setUser((prev) => ({ ...prev, boatType: e.target.value }))}
@@ -277,7 +311,10 @@ export default function App() {
             </button>
           </div>
           <button
-            onClick={() => setShowProfile(true)}
+            className="topbar-profile-btn"
+            aria-label={t.profile}
+            aria-expanded={showQuick}
+            onClick={() => setShowQuick((v) => !v)}
             style={{
               width: 36,
               height: 36,
@@ -296,6 +333,69 @@ export default function App() {
         </div>
       </header>
 
+      {/* Profile quick menu */}
+      {showQuick && (
+        <>
+          <div className="quick-menu-backdrop" onClick={() => setShowQuick(false)} aria-hidden="true" />
+          <motion.div
+            className="quick-menu"
+            initial={{ opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.16 }}
+            role="menu"
+          >
+            <div className="quick-menu-user">
+              <div style={{ fontWeight: 800, fontSize: 14 }}>{user.name}</div>
+              <div style={{ fontSize: 11.5, color: "#52637a" }}>{user.homeHarbour.replace(" Fisheries Harbour", "")}</div>
+            </div>
+
+            <div className="quick-menu-label">{t.language}</div>
+            <div className="quick-menu-seg">
+              <button type="button" className={lang === "si" ? "active" : ""} onClick={() => updateLang("si")}>
+                සිංහල
+              </button>
+              <button type="button" className={lang === "en" ? "active" : ""} onClick={() => updateLang("en")}>
+                English
+              </button>
+            </div>
+
+            <div className="quick-menu-label">
+              <Ship size={13} style={{ verticalAlign: "-2px", marginRight: 4 }} />
+              {t.selectBoat}
+            </div>
+            <div className="quick-menu-seg quick-menu-boats">
+              {["IMUL", "DAY-B", "OFRP", "MTRB"].map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  className={user.boatType === code ? "active" : ""}
+                  onClick={() => setUser((prev) => ({ ...prev, boatType: code }))}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="quick-menu-item"
+              onClick={() => {
+                setShowQuick(false);
+                setShowProfile(true);
+              }}
+            >
+              <Settings size={16} /> {t.profile}
+            </button>
+            <button type="button" className="quick-menu-item danger" onClick={handleLogout}>
+              <LogOut size={16} /> {t.logout}
+            </button>
+          </motion.div>
+        </>
+      )}
+
+      {/* Mobile drawer backdrop */}
+      {hasSidebar && drawerOpen && <div className="drawer-backdrop" onClick={closeDrawer} aria-hidden="true" />}
+
       {/* Main Content */}
       <main className="page-content">
         <AnimatePresence mode="wait">
@@ -307,7 +407,10 @@ export default function App() {
               t={t}
               predictSeaSafety={predictSeaSafety}
               fetchSafetyHistory={fetchSafetyHistory}
+              fetchSeaField={fetchSeaField}
               getCachedC1={getCachedC1}
+              sidebarOpen={drawerOpen}
+              onSidebarClose={closeDrawer}
             />
           )}
           {activeTab === "c2" && (
@@ -317,6 +420,8 @@ export default function App() {
               lang={lang}
               t={t}
               fetchFishingZones={fetchFishingZones}
+              sidebarOpen={drawerOpen}
+              onSidebarClose={closeDrawer}
             />
           )}
           {activeTab === "c3" && (
@@ -327,6 +432,8 @@ export default function App() {
               t={t}
               predictMarketValue={predictMarketValue}
               fetchTodayPrices={fetchTodayPrices}
+              sidebarOpen={drawerOpen}
+              onSidebarClose={closeDrawer}
             />
           )}
           {activeTab === "c4" && (

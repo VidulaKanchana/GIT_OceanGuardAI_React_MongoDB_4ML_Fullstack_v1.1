@@ -153,9 +153,12 @@ app.post("/api/c1/safety", authRequired, async (req, res) => {
       lon: req.body.lon ?? null,
       harbour_name: req.body.harbourName || user.homeHarbour,
       timestamp: req.body.timestamp || new Date().toISOString(),
+      use_live: req.body.useLive !== false,
+      force_refresh: req.body.forceRefresh === true,
     };
 
-    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c1`, payload, { timeout: 10000 });
+    // Live weather fetch (Open-Meteo) can take a few seconds on a cold cache
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c1`, payload, { timeout: 25000 });
     const data = mlRes.data;
 
     // Save prediction history in MongoDB (non-blocking error safety)
@@ -182,6 +185,21 @@ app.post("/api/c1/safety", authRequired, async (req, res) => {
     console.error("C1 safety error:", err.response?.data || err.message);
     res.status(err.response?.status || 500).json({
       error: err.response?.data?.detail || "Sea safety prediction failed",
+    });
+  }
+});
+
+// Component 1 live wind & wave field for the Map View tab
+app.get("/api/c1/field", authRequired, async (req, res) => {
+  try {
+    const r = await axios.get(`${ML_SERVICE_URL}/field/c1`, {
+      params: { force_refresh: req.query.refresh === "1" },
+      timeout: 45000,
+    });
+    res.json(r.data);
+  } catch (err) {
+    res.status(err.response?.status || 503).json({
+      error: err.response?.data?.detail || "Live sea map data unavailable",
     });
   }
 });

@@ -15,6 +15,7 @@ export default defineConfig({
       "framer-motion": path.resolve(__dirname, "./node_modules/framer-motion"),
       "lucide-react": path.resolve(__dirname, "./node_modules/lucide-react"),
       leaflet: path.resolve(__dirname, "./node_modules/leaflet"),
+      three: path.resolve(__dirname, "./node_modules/three"),
     },
   },
   server: {

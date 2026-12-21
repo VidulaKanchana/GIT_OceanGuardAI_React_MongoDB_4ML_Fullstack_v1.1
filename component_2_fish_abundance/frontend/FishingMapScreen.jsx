@@ -60,7 +60,7 @@ function formatEta(distanceKm, boatType) {
   return `${hrs}h ${mins}m`;
 }
 
-export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
+export default function FishingMapScreen({ user, lang, t, fetchFishingZones, sidebarOpen = false, onSidebarClose }) {
   const [subTab, setSubTab] = useState("overview"); // overview | map
   const [selectedBoat, setSelectedBoat] = useState(user.boatType);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -257,11 +257,15 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
       <div className="c3-layout">
         {/* Sidebar Navigation (Fixed full-height left on Desktop, Top pills on Mobile) */}
-        <aside className="c3-sidebar" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
+        <aside className={`c3-sidebar ${sidebarOpen ? "open" : ""}`}>
+          <div className="drawer-head">{t.navFishing}</div>
           <button
             type="button"
             className={`c3-tab-btn ${subTab === "overview" ? "active" : ""}`}
-            onClick={() => setSubTab("overview")}
+            onClick={() => {
+              setSubTab("overview");
+              onSidebarClose?.();
+            }}
           >
             <Fish size={17} />
             <span>{lang === "si" ? "මාළු බිම් සහ මාර්ගය" : "Zones & Routes"}</span>
@@ -269,7 +273,10 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
           <button
             type="button"
             className={`c3-tab-btn ${subTab === "map" ? "active" : ""}`}
-            onClick={() => setSubTab("map")}
+            onClick={() => {
+              setSubTab("map");
+              onSidebarClose?.();
+            }}
           >
             <MapIcon size={17} />
             <span>{lang === "si" ? "සම්පූර්ණ සිතියම" : "Full Map View"}</span>
@@ -328,7 +335,7 @@ export default function FishingMapScreen({ user, lang, t, fetchFishingZones }) {
             <>
               {/* Summary Pills */}
               {data && (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, marginBottom: 14 }}>
+                <div className="c2-summary-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, marginBottom: 14 }}>
           <div className="metric-tile" style={{ textAlign: "center", padding: 10 }}>
             <div style={{ fontSize: 11, color: "#52637a", fontWeight: 700 }}>{t.pfzTotal}</div>
             <div style={{ fontSize: 19, fontWeight: 800, color: "#07345e" }}>{data.summary.total_zones}</div>
