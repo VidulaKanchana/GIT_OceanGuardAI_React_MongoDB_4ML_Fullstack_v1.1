@@ -170,7 +170,19 @@ export default function SeaSafetyScreen({
     );
   };
 
+  // Opening the page shows the last check; only "Check Now" fetches new live data.
+  // A fresh check runs only when nothing was saved yet for this boat and harbour.
   useEffect(() => {
+    const cached = getCachedC1();
+    const sameSetup =
+      cached && cached.boat_type === user.boatType && (!cached.location?.nearest_harbour || cached.location.nearest_harbour === user.homeHarbour);
+    if (sameSetup) {
+      setResult(cached);
+      fetchSafetyHistory()
+        .then((h) => setHistory(h.logs || []))
+        .catch(() => {});
+      return;
+    }
     runCheck(null, user.boatType);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.homeHarbour, user.boatType]);

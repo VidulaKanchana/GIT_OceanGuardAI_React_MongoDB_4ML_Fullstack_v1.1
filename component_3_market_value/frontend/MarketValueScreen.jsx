@@ -18,6 +18,7 @@ import {
   Truck,
   X,
 } from "lucide-react";
+import { FreshnessTab, PriceTrendTab, SourceTag } from "./MarketInsights";
 
 /**
  * Component 3 — Perishability-Aware Fish Market Value Forecasting (Navod)
@@ -156,7 +157,12 @@ export default function MarketValueScreen({
   sidebarOpen = false,
   onSidebarClose,
 }) {
-  const [subTab, setSubTab] = useState("best"); // best | map | prices
+  const [subTab, setSubTab] = useState("best"); // best | fresh | trend | map | prices
+  const si = lang === "si";
+  const openDetails = () => {
+    if (!["best", "fresh", "trend"].includes(subTab)) setSubTab("best");
+    setShowModal(true);
+  };
   const [showModal, setShowModal] = useState(true);
   const [species, setSpecies] = useState("Kelawalla");
   const [catchWeightKg, setCatchWeightKg] = useState(120);
@@ -360,6 +366,28 @@ export default function MarketValueScreen({
           </button>
           <button
             type="button"
+            className={`c3-tab-btn ${subTab === "fresh" ? "active" : ""}`}
+            onClick={() => {
+              setSubTab("fresh");
+              onSidebarClose?.();
+            }}
+          >
+            <Snowflake size={17} />
+            <span>{lang === "si" ? "නැවුම් බව" : "Freshness"}</span>
+          </button>
+          <button
+            type="button"
+            className={`c3-tab-btn ${subTab === "trend" ? "active" : ""}`}
+            onClick={() => {
+              setSubTab("trend");
+              onSidebarClose?.();
+            }}
+          >
+            <TrendingUp size={17} />
+            <span>{lang === "si" ? "මිල ප්‍රවණතාව" : "Price Trend"}</span>
+          </button>
+          <button
+            type="button"
             className={`c3-tab-btn ${subTab === "map" ? "active" : ""}`}
             onClick={() => {
               setSubTab("map");
@@ -526,6 +554,17 @@ export default function MarketValueScreen({
                             <span>{lang === "si" ? "තොග මිල (1 kg)" : "Wholesale Price (1 kg)"}</span>
                             <b>Rs {Number(activeMkt.predicted_price_lkr_per_kg).toLocaleString()}</b>
                           </div>
+                          <div style={{ marginTop: -2 }}>
+                            {activeMkt.live_price ? (
+                              <SourceTag kind="live" si={si}>
+                                HARTI {activeMkt.live_price.location} · {activeMkt.live_price.week}
+                              </SourceTag>
+                            ) : (
+                              <SourceTag kind="history" si={si}>
+                                {si ? "2023–24 එම මාසයේ මිල" : "same month, 2023–24"}
+                              </SourceTag>
+                            )}
+                          </div>
                           <div style={{ display: "flex", justifyContent: "space-between", color: "#334155" }}>
                             <span>{lang === "si" ? "ගුණාත්මක ගුණකය" : "Quality Factor"}</span>
                             <b>× {result.perishability.price_multiplier.toFixed(2)} (Rs {Number(activeMkt.effective_price_lkr_per_kg).toLocaleString()}/kg)</b>
@@ -629,7 +668,8 @@ export default function MarketValueScreen({
                               {isLoss ? `− Rs ${absVal}` : `Rs ${absVal}`}
                             </div>
                             <div style={{ fontSize: 11, color: "#52637a", marginTop: 3 }}>
-                              <Truck size={11} style={{ verticalAlign: "-1px" }} /> {m.distance_km} km · Rs {m.predicted_price_lkr_per_kg}/kg
+                              <Truck size={11} style={{ verticalAlign: "-1px" }} /> {m.distance_km} km · Rs {m.predicted_price_lkr_per_kg}/kg{" "}
+                              <i className={`c3-cell-dot ${m.price_source === "live" ? "live" : ""}`} title={m.price_source === "live" ? "HARTI" : "2023–24"} />
                             </div>
                           </button>
                         );
@@ -640,6 +680,24 @@ export default function MarketValueScreen({
               )}
             </>
           )}
+
+          {(subTab === "fresh" || subTab === "trend") && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+              <div>
+                <div style={{ fontSize: 12, color: "#52637a", fontWeight: 600 }}>
+                  {species} · {catchWeightKg} kg · {hoursSinceLanding}h
+                </div>
+                <h2 style={{ fontSize: 20, fontWeight: 800, color: "#071e35" }}>
+                  {subTab === "fresh" ? (si ? "මාළු කොපමණ කාලයක් නැවුම්ද?" : "How Long Will It Stay Fresh?") : si ? "අද විකුණන්නද, රැඳී සිටින්නද?" : "Sell Today Or Wait?"}
+                </h2>
+              </div>
+              <button className="btn-secondary" onClick={openDetails}>
+                <Edit3 size={14} /> {si ? "විස්තර වෙනස් කරන්න" : "Edit details"}
+              </button>
+            </div>
+          )}
+          {subTab === "fresh" && <FreshnessTab result={result} lang={lang} onEdit={openDetails} />}
+          {subTab === "trend" && <PriceTrendTab result={result} lang={lang} onEdit={openDetails} />}
 
           {/* TAB 2: PURE MARKETS MAP VIEW */}
           {subTab === "map" && <PureMarketsMap pricesData={pricesData} lang={lang} />}
@@ -655,6 +713,13 @@ export default function MarketValueScreen({
                   <p style={{ fontSize: 12, color: "#52637a", marginTop: 2 }}>
                     {lang === "si" ? "මාළු වර්ග 12 × වෙළඳපොළවල් 5" : "12 Sri Lankan species × 5 major markets"}
                   </p>
+                  {pricesData?.data_source?.latest_week && (
+                    <div style={{ marginTop: 6 }}>
+                      <SourceTag kind="live" si={si}>
+                        HARTI {si ? "සතිපතා තොග මිල" : "weekly wholesale"} · {pricesData.data_source.latest_week} · {pricesData.live_cells}/{pricesData.total_cells}
+                      </SourceTag>
+                    </div>
+                  )}
                 </div>
                 <div style={{ position: "relative", minWidth: 200 }}>
                   <Search size={15} color="#52637a" style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)" }} />
@@ -691,6 +756,8 @@ export default function MarketValueScreen({
                           {(pricesData?.markets || []).map((m) => {
                             const val = row.prices[m.market_id];
                             const isMax = val === row.max_price;
+                            const isLive = row.sources?.[m.market_id] === "live";
+                            const rng = row.live_ranges?.[m.market_id];
                             return (
                               <td
                                 key={m.market_id}
@@ -701,7 +768,10 @@ export default function MarketValueScreen({
                                   whiteSpace: "nowrap",
                                 }}
                               >
-                                {val ? `Rs ${val.toLocaleString()}` : "—"}
+                                <span title={rng ? `HARTI ${rng[2]}: Rs ${rng[0]}–${rng[1]}` : si ? "2023–24 දත්ත" : "2023–24 data"}>
+                                  <i className={`c3-cell-dot ${isLive ? "live" : ""}`} />
+                                  {val ? `Rs ${val.toLocaleString()}` : "—"}
+                                </span>
                               </td>
                             );
                           })}
@@ -712,6 +782,10 @@ export default function MarketValueScreen({
                       ))}
                     </tbody>
                   </table>
+                  <div className="c3-price-legend">
+                    <span><i className="c3-cell-dot live" /> {si ? "සජීවී: HARTI සතිපතා තොග මිල (ළඟම වෙළඳපොළ)" : "Live: HARTI weekly wholesale price (nearest market)"}</span>
+                    <span><i className="c3-cell-dot" /> {si ? "HARTI වාර්තා නොකරන මාළු: 2023–24 එම මාසයේ මිල" : "Fish HARTI does not report: same month, 2023–24"}</span>
+                  </div>
                 </div>
               )}
             </div>
@@ -721,7 +795,7 @@ export default function MarketValueScreen({
 
       {/* Catch Details Input Popup Modal */}
       <AnimatePresence>
-        {showModal && subTab === "best" && (
+        {showModal && ["best", "fresh", "trend"].includes(subTab) && (
           <div className="modal-overlay" onClick={() => result && setShowModal(false)}>
             <motion.form
               onSubmit={calculate}
