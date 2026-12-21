@@ -307,6 +307,31 @@ app.post("/api/c3/market", authRequired, async (req, res) => {
   }
 });
 
+// Component 4 Journey Fuel Consumption Prediction
+app.post("/api/c4/fuel", authRequired, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const payload = {
+      boat_type: req.body.boatType || user.boatType,
+      distance_km: Number(req.body.distanceKm || 30),
+      heading_deg: Number(req.body.headingDeg ?? 180),
+      round_trip: req.body.roundTrip !== false,
+      planned_speed_kmh: req.body.plannedSpeedKmh ? Number(req.body.plannedSpeedKmh) : null,
+      harbour_name: req.body.harbourName || user.homeHarbour,
+    };
+
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c4`, payload, { timeout: 10000 });
+    res.json(mlRes.data);
+  } catch (err) {
+    console.error("C4 fuel error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({
+      error: err.response?.data?.detail || "Fuel prediction failed",
+    });
+  }
+});
+
 async function start() {
   try {
     await mongoose.connect(MONGO_URI);

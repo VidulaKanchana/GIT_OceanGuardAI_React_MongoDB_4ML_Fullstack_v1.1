@@ -4,6 +4,7 @@ import { Compass, Fish, Fuel, LogOut, Menu, Settings, Ship, Store, User, X } fro
 import SeaSafetyScreen from "@c1/SeaSafetyScreen";
 import FishingMapScreen from "@c2/FishingMapScreen";
 import MarketValueScreen from "@c3/MarketValueScreen";
+import FuelCalcScreen from "@c4/FuelCalcScreen";
 import AuthScreen from "./components/AuthScreen";
 import OceanGuardLogo from "./components/OceanGuardLogo";
 import ProfileModal from "./components/ProfileModal";
@@ -17,6 +18,7 @@ import {
   fetchSeaField,
   fetchTodayPrices,
   getCachedC1,
+  predictFuel,
   predictMarketValue,
   predictSeaSafety,
 } from "./services/api";
@@ -439,11 +441,13 @@ export default function App() {
             />
           )}
           {activeTab === "c4" && (
-            <motion.div key="c4" className="card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-              <Fuel size={32} color="#d97706" />
-              <h2 style={{ marginTop: 8, fontSize: 18, fontWeight: 800 }}>{t.navFuel} · {t.comingNext}</h2>
-              <p style={{ marginTop: 6, fontSize: 14, color: "#52637a" }}>{t.c4Desc}</p>
-            </motion.div>
+            <FuelCalcScreen
+              key="c4"
+              user={user}
+              lang={lang}
+              t={t}
+              predictFuel={predictFuel}
+            />
           )}
         </AnimatePresence>
       </main>

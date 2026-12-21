@@ -30,9 +30,10 @@ from component_1_sea_safety.backend.live_field import get_sea_field
 from component_1_sea_safety.backend.live_weather import LiveWeatherError
 from component_2_fish_abundance.backend.predict_c2 import PFZPredictor
 from component_3_market_value.backend.predict_c3 import MarketValuePredictor
+from component_4_fuel_consumption.backend.predict_c4 import FuelPredictor
 
 
-app = FastAPI(title="OceanGuard AI ML Service", version="3.0.0")
+app = FastAPI(title="OceanGuard AI ML Service", version="4.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -44,11 +45,12 @@ app.add_middleware(
 c1_predictor: Optional[SeaSafetyPredictor] = None
 c2_predictor: Optional[PFZPredictor] = None
 c3_predictor: Optional[MarketValuePredictor] = None
+c4_predictor: Optional[FuelPredictor] = None
 
 
 @app.on_event("startup")
 def load_models() -> None:
-    global c1_predictor, c2_predictor, c3_predictor
+    global c1_predictor, c2_predictor, c3_predictor, c4_predictor
     c1_predictor = SeaSafetyPredictor()
     print("[ML Service] Component 1 SeaSafetyPredictor loaded cleanly.")
 
@@ -80,6 +82,11 @@ def load_models() -> None:
         print("[ML Service] Component 3 MarketValuePredictor loaded cleanly.")
     except Exception as exc:
         print(f"[ML Service] WARN: Could not load Component 3 predictor: {exc}")
+    try:
+        c4_predictor = FuelPredictor()
+        print("[ML Service] Component 4 FuelPredictor loaded cleanly.")
+    except Exception as exc:
+        print(f"[ML Service] WARN: Could not load Component 4 predictor: {exc}")
 
 
 class C1PredictRequest(BaseModel):
@@ -100,8 +107,37 @@ def health() -> dict:
             "component_1_sea_safety": c1_predictor is not None,
             "component_2_fish_abundance": c2_predictor is not None,
             "component_3_market_value": c3_predictor is not None,
+            "component_4_fuel_consumption": c4_predictor is not None,
         },
     }
+
+
+class C4PredictRequest(BaseModel):
+    boat_type: str = Field(..., examples=["DAY-B"])
+    distance_km: float = Field(..., gt=0, le=500, examples=[35])
+    heading_deg: float = Field(default=180.0, ge=0, le=360)
+    round_trip: bool = Field(default=True)
+    planned_speed_kmh: Optional[float] = Field(default=None, gt=0, le=60)
+    harbour_name: Optional[str] = Field(default=None, examples=["Galle Fisheries Harbour"])
+
+
+@app.post("/predict/c4")
+def predict_c4(req: C4PredictRequest) -> dict:
+    if c4_predictor is None:
+        raise HTTPException(status_code=503, detail="Component 4 model not loaded.")
+    try:
+        return c4_predictor.predict(
+            boat_type=req.boat_type,
+            distance_km=req.distance_km,
+            heading_deg=req.heading_deg,
+            round_trip=req.round_trip,
+            planned_speed_kmh=req.planned_speed_kmh,
+            harbour_name=req.harbour_name,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"C4 prediction error: {exc}")
 
 
 @app.get("/meta/c3")

@@ -83,4 +83,9 @@ export async function fetchTodayPrices(harbourName) {
   return res.data;
 }
 
+export async function predictFuel(payload) {
+  const res = await api.post("/c4/fuel", payload);
+  return res.data;
+}
+
 export default api;

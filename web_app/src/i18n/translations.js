@@ -65,6 +65,9 @@ export const translations = {
     mktFreshness: "Freshness Level",
     mktBestMarket: "Best Market to Sell",
     mktCompare: "All 5 Markets Ranked",
+    // C4 Fuel Calculator
+    fuelTitle: "Journey Fuel Estimator",
+    fuelCalculate: "Calculate Fuel",
     // Coming soon placeholders
     comingNext: "Coming Next",
     c2Desc: "Fish abundance & PFZ fishing ground map (Model ready — connecting UI next).",
@@ -144,6 +147,9 @@ export const translations = {
     mktFreshness: "නැවුම් බව",
     mktBestMarket: "විකිණීමට හොඳම වෙළඳපොළ",
     mktCompare: "වෙළඳපොළවල් 5 සංසන්දනය",
+    // C4 Fuel Calculator
+    fuelTitle: "ගමන් ඉන්ධන ඇස්තමේන්තුව",
+    fuelCalculate: "ඉන්ධන ගණනය කරන්න",
     // Coming soon placeholders
     comingNext: "ඊළඟට එකතු කරයි",
     c2Desc: "මාළු බහුල ප්‍රදේශ සිතියම (Model එක සූදානම් — UI ඊළඟට!).",
