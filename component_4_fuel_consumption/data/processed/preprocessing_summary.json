@@ -1,0 +1,56 @@
+{
+  "component": "Component 4 - Journey Fuel Consumption Estimation (Shan)",
+  "rows": 48000,
+  "columns_count": 31,
+  "columns": [
+    "time",
+    "latitude",
+    "longitude",
+    "uo",
+    "vo",
+    "current_speed_ms",
+    "month",
+    "monsoon_season",
+    "date",
+    "wind_gust_kmh",
+    "swh_est_m",
+    "boat_code",
+    "boat_code_id",
+    "base_speed_kmh",
+    "base_burn_l_per_hr",
+    "fuel_price_lkr_per_l",
+    "harbour_idx",
+    "distance_km",
+    "heading_deg",
+    "speed_factor",
+    "planned_speed_kmh",
+    "head_current_kmh",
+    "effective_speed_kmh",
+    "trip_hours",
+    "weather_penalty_pct",
+    "target_fuel_liters",
+    "target_fuel_cost_lkr",
+    "heading_sin",
+    "heading_cos",
+    "month_sin",
+    "month_cos"
+  ],
+  "missing_values_total": 0,
+  "date_range": [
+    "2026-01-01 00:00:00",
+    "2026-12-13 00:00:00"
+  ],
+  "boat_types": [
+    "IMUL",
+    "DAY-B",
+    "OFRP",
+    "MTRB"
+  ],
+  "mean_fuel_by_boat_liters": {
+    "IMUL": 186.3,
+    "DAY-B": 44.32,
+    "OFRP": 16.04,
+    "MTRB": 5.55
+  },
+  "file_size_mb": 2.62
+}

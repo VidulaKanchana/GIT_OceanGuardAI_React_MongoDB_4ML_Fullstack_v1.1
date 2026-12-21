@@ -1,0 +1,46 @@
+[
+  {
+    "code": "IMUL",
+    "name": "Inboard Multi-Day Boat (Trawler)",
+    "fuel_type": "Auto Diesel",
+    "avg_speed_kmh": 14.0,
+    "fuel_burn_l_per_hr": 12.0,
+    "fuel_burn_l_per_km": 0.86,
+    "estimated_price_lkr_per_l": 286,
+    "min_trip_km": 20,
+    "max_trip_km": 350
+  },
+  {
+    "code": "DAY-B",
+    "name": "One-Day Boat / Day Boat",
+    "fuel_type": "Auto Diesel",
+    "avg_speed_kmh": 16.0,
+    "fuel_burn_l_per_hr": 8.0,
+    "fuel_burn_l_per_km": 0.50,
+    "estimated_price_lkr_per_l": 286,
+    "min_trip_km": 10,
+    "max_trip_km": 140
+  },
+  {
+    "code": "OFRP",
+    "name": "Outboard Fiberglass Reinforced Plastic",
+    "fuel_type": "Petrol 92",
+    "avg_speed_kmh": 22.0,
+    "fuel_burn_l_per_hr": 10.0,
+    "fuel_burn_l_per_km": 0.45,
+    "estimated_price_lkr_per_l": 311,
+    "min_trip_km": 5,
+    "max_trip_km": 55
+  },
+  {
+    "code": "MTRB",
+    "name": "Mechanized Traditional / Motorized Boat",
+    "fuel_type": "Petrol 92",
+    "avg_speed_kmh": 12.0,
+    "fuel_burn_l_per_hr": 4.0,
+    "fuel_burn_l_per_km": 0.33,
+    "estimated_price_lkr_per_l": 311,
+    "min_trip_km": 3,
+    "max_trip_km": 25
+  }
+]
