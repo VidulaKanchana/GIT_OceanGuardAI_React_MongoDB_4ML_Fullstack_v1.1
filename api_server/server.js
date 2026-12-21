@@ -225,14 +225,33 @@ app.post("/api/c2/zones", authRequired, async (req, res) => {
       harbour_name: req.body.harbourName || user.homeHarbour,
       date: req.body.date || new Date().toISOString().slice(0, 10),
       top_k: req.body.topK || 12,
+      day_index: Number.isInteger(req.body.dayIndex) ? req.body.dayIndex : null,
+      force_refresh: req.body.forceRefresh === true,
     };
 
-    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c2`, payload, { timeout: 15000 });
+    // First live ocean fetch can take ~20 s
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c2`, payload, { timeout: 60000 });
     res.json(mlRes.data);
   } catch (err) {
     console.error("C2 zones error:", err.response?.data || err.message);
     res.status(err.response?.status || 500).json({
       error: err.response?.data?.detail || "PFZ zone prediction failed",
+    });
+  }
+});
+
+// Component 2 PFZ field (all ocean cells, 3 days) for the PFZ map
+app.get("/api/c2/field", authRequired, async (req, res) => {
+  try {
+    const mlRes = await axios.get(`${ML_SERVICE_URL}/field/c2`, {
+      params: { force_refresh: req.query.refresh === "1" },
+      timeout: 60000,
+    });
+    res.json(mlRes.data);
+  } catch (err) {
+    console.error("C2 field error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({
+      error: err.response?.data?.detail || "PFZ map data unavailable",
     });
   }
 });

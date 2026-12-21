@@ -64,6 +64,15 @@ def load_models() -> None:
     try:
         c2_predictor = PFZPredictor()
         print("[ML Service] Component 2 PFZPredictor loaded cleanly.")
+
+        def _prefetch_ocean() -> None:
+            try:
+                c2_predictor.warm()
+                print("[ML Service] Live ocean (C2) cache warmed.")
+            except Exception as exc:
+                print(f"[ML Service] WARN: C2 live ocean prefetch failed: {exc}")
+
+        threading.Thread(target=_prefetch_ocean, daemon=True).start()
     except Exception as exc:
         print(f"[ML Service] WARN: Could not load Component 2 predictor: {exc}")
     try:
@@ -142,6 +151,16 @@ class C2PredictRequest(BaseModel):
     harbour_name: Optional[str] = Field(default=None, examples=["Galle Fisheries Harbour"])
     date: Optional[str] = Field(default=None, examples=["2026-12-20"])
     top_k: Optional[int] = Field(default=12, ge=1, le=30)
+    day_index: Optional[int] = Field(default=None, ge=0, le=2, description="0 = today, 1 = tomorrow, 2 = day after")
+    force_refresh: bool = Field(default=False, description="Bypass the 30-minute live ocean cache.")
+
+
+def _c1_safety_provider(boat_code: str):
+    """Live C1 wind/wave grid + this boat's safe limits (used to check PFZ routes)."""
+    if c1_predictor is None:
+        return None, None
+    limits = c1_predictor.boat_thresholds.get(boat_code)
+    return get_sea_field(), limits
 
 
 @app.post("/predict/c2")
@@ -156,11 +175,25 @@ def predict_c2(req: C2PredictRequest) -> dict:
             harbour_name=req.harbour_name,
             date_str=req.date,
             top_k=req.top_k or 12,
+            day_index=req.day_index,
+            force_refresh=req.force_refresh,
+            safety_provider=_c1_safety_provider,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"C2 prediction error: {exc}")
+
+
+@app.get("/field/c2")
+def field_c2(force_refresh: bool = False) -> dict:
+    """PFZ probability, SST, chlorophyll and currents for every ocean cell (3 days)."""
+    if c2_predictor is None:
+        raise HTTPException(status_code=503, detail="Component 2 model not loaded.")
+    try:
+        return c2_predictor.get_field(force_refresh=force_refresh)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"C2 field error: {exc}")
 
 
 @app.get("/meta/c1")
