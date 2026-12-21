@@ -183,6 +183,9 @@ export default function FuelCalcScreen({ user, lang, t, predictFuel, fetchFishin
               <span>{si ? s : en}</span>
             </button>
           ))}
+          <div className="og-ai-note">
+            {(si) ? "AI මගින් වැරදි සිදුවිය හැක. වැදගත් තොරතුරු දෙවරක් පරීක්ෂා කරන්න." : "AI can make mistakes. Double-check important information."}
+          </div>
         </aside>
 
         <div className="c3-main">

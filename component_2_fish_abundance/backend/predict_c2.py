@@ -605,6 +605,7 @@ class PFZPredictor:
                 "sst_c": _r(xr["thetao"], 2),
                 "chl_mg_m3": _r(xr["chl"], 3),
                 "current_speed_ms": _r(xr["current_speed_ms"], 2),
+                "current_to_deg": int(round((math.degrees(math.atan2(float(xr["uo"]), float(xr["vo"]))) + 360) % 360)),
                 "sst_gradient": _r(xr["sst_gradient"], 3),
                 "pfz_score": _r(xr["current_pfz_score"], 1),
                 "pfz_level": str(r["pfz_level"]),

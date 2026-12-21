@@ -1964,10 +1964,66 @@ body {
   color: #071e35;
 }
 .c2-pfz-map {
-  background: #e8eff6;
+  background: #0b1220;
 }
 .c2-pfz-overlay {
-  image-rendering: pixelated;
+  image-rendering: auto;
+  animation: c2-fade-in 0.6s ease;
+}
+@keyframes c2-fade-in {
+  from { opacity: 0; }
+}
+.c2-zone-pin {
+  position: relative;
+}
+.c2-zone-pulse {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2px solid rgba(74, 222, 128, 0.85);
+  animation: c2-pulse 2.2s ease-out infinite;
+  pointer-events: none;
+}
+.c2-zone-pulse--strong {
+  border-color: #4ade80;
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.7);
+}
+@keyframes c2-pulse {
+  0% { transform: scale(0.6); opacity: 1; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+.c2-route-flow {
+  animation: c2-dash 1.2s linear infinite;
+}
+@keyframes c2-dash {
+  to { stroke-dashoffset: -28; }
+}
+.c2-preview-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 500;
+  display: flex;
+  gap: 8px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(7, 30, 53, 0.72);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.c2-preview-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.c2-preview-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c2-zone-pulse, .c2-route-flow, .c2-pfz-overlay { animation: none; }
 }
 .c2-map-controls {
   position: absolute;
@@ -2783,4 +2839,352 @@ body {
   background: #ecfdf5;
   color: #166534;
   font-size: 12px;
+}
+
+/* ── C2: underwater scene on the best-zone card ── */
+.c2-ocean {
+  position: relative;
+  height: 150px;
+  margin: -4px -4px 14px;
+  border-radius: 14px;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 14%, #0e7cc0 48%, var(--ocean-bottom, #0b3a66) 100%);
+}
+.c2-ocean-rays {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(105deg, rgba(255, 255, 255, 0.09) 0 18px, transparent 18px 70px);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 75%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 75%);
+  animation: c2-rays 9s ease-in-out infinite alternate;
+}
+@keyframes c2-rays {
+  from { transform: translateX(-12px); opacity: 0.7; }
+  to { transform: translateX(12px); opacity: 1; }
+}
+.c2-ocean-wave {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 26px;
+}
+.c2-ocean-wave path { fill: #e0f2fe; }
+.c2-ocean-wave--back { opacity: 0.5; animation: c2-wave 11s linear infinite; }
+.c2-ocean-wave--front { opacity: 0.85; height: 20px; animation: c2-wave 7s linear infinite reverse; }
+@keyframes c2-wave {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.c2-ocean-plankton {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(134, 239, 172, 0.75);
+  box-shadow: 0 0 4px rgba(134, 239, 172, 0.8);
+  animation: c2-drift ease-in-out infinite alternate;
+}
+@keyframes c2-drift {
+  from { transform: translate(0, 0); }
+  to { transform: translate(10px, -8px); }
+}
+.c2-ocean-streak {
+  position: absolute;
+  left: -20%;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: c2-stream-r linear infinite;
+}
+.c2-ocean-streak--left { animation-name: c2-stream-l; }
+@keyframes c2-stream-r {
+  from { left: -20%; }
+  to { left: 110%; }
+}
+@keyframes c2-stream-l {
+  from { left: 110%; }
+  to { left: -20%; }
+}
+.c2-ocean-fish {
+  position: absolute;
+  left: -70px;
+  animation: c2-swim-r linear infinite;
+  z-index: 2;
+}
+.c2-ocean-fish--left { animation-name: c2-swim-l; }
+.c2-ocean-fish--right .c2-ocean-fish-body svg { transform: scaleX(-1); }
+.c2-ocean-fish-body {
+  width: 100%;
+  height: 100%;
+  animation: c2-bob ease-in-out infinite alternate;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25));
+}
+@keyframes c2-swim-r {
+  from { left: -70px; }
+  to { left: calc(100% + 70px); }
+}
+@keyframes c2-swim-l {
+  from { left: calc(100% + 70px); }
+  to { left: -70px; }
+}
+@keyframes c2-bob {
+  from { transform: translateY(-3px) rotate(-3deg); }
+  to { transform: translateY(3px) rotate(3deg); }
+}
+.c2-ocean-bubble {
+  position: absolute;
+  bottom: -10px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.15);
+  animation: c2-rise linear infinite;
+}
+@keyframes c2-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate(8px, -160px); opacity: 0; }
+}
+.c2-ocean-bed {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 22px;
+  z-index: 1;
+}
+.c2-ocean-bed path { fill: #c8a96a; }
+.c2-ocean-weed {
+  position: absolute;
+  bottom: 8px;
+  width: 5px;
+  border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(180deg, #4ade80, #15803d);
+  transform-origin: bottom center;
+  animation: c2-sway 3.5s ease-in-out infinite alternate;
+  z-index: 1;
+}
+@keyframes c2-sway {
+  from { transform: rotate(-9deg); }
+  to { transform: rotate(9deg); }
+}
+.c2-ocean-gauge {
+  position: absolute;
+  right: 8px;
+  top: 28px;
+  bottom: 30px;
+  width: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  z-index: 3;
+}
+.c2-ocean-gauge span {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #e0f2fe, #1e3a8a);
+}
+.c2-ocean-chip {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(50% - 16px);
+  padding: 0;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(2, 12, 27, 0.85), 0 0 8px rgba(2, 12, 27, 0.5);
+}
+.c2-ocean-chip svg { flex-shrink: 0; transition: transform 0.4s; filter: drop-shadow(0 1px 2px rgba(2, 12, 27, 0.8)); }
+.c2-ocean-chip > div { display: flex; flex-direction: column; min-width: 0; }
+.c2-ocean-chip b { font-size: 14px; color: #fff; line-height: 1.2; }
+.c2-ocean-chip span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #e0f2fe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.c2-ocean-chip--tl { top: 22px; left: 12px; }
+.c2-ocean-chip--tr { top: 22px; right: 22px; }
+.c2-ocean-chip--bl { bottom: 10px; left: 12px; }
+.c2-ocean-chip--br { bottom: 10px; right: 22px; }
+@media (max-width: 480px) {
+  .c2-ocean { height: 140px; }
+  .c2-ocean-chip { gap: 5px; }
+  .c2-ocean-chip b { font-size: 12.5px; }
+  .c2-ocean-chip span { font-size: 9.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c2-ocean *, .c2-ocean-fish, .c2-ocean-fish-body { animation: none !important; }
+  .c2-ocean-fish { left: 40%; }
+}
+
+/* Source tag under each live reading */
+.c2-reading-src {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: 10px;
+}
+.c2-reading-src span {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.c2-reading-src em {
+  font-style: normal;
+  color: #64748b;
+}
+/* Softer underwater animation so the numbers stay readable */
+.c2-ocean-fish,
+.c2-ocean-plankton,
+.c2-ocean-bubble,
+.c2-ocean-streak,
+.c2-ocean-weed {
+  opacity: 0.6;
+}
+/* AI disclaimer at the bottom of every sidebar */
+.og-ai-note {
+  margin-top: auto;
+  padding: 14px 6px 0;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: center;
+}
+
+/* ── C2 mobile fixes ── */
+.c2-day-select {
+  display: none;
+}
+@media (max-width: 600px) {
+  .c2-day-seg {
+    display: none;
+  }
+  .c2-day-select {
+    display: block;
+    height: 36px;
+    padding: 0 26px 0 10px;
+    border: 1.5px solid #cfe0f1;
+    border-radius: 10px;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%230b4f8c'/%3E%3C/svg%3E") no-repeat right 9px center;
+    appearance: none;
+    -webkit-appearance: none;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0b4f8c;
+  }
+  /* Small "open full map" pill on previews */
+  .c1-field-preview-cta {
+    font-size: 10.5px;
+    padding: 4px 8px;
+    right: 6px;
+    bottom: 6px;
+  }
+  .c1-field-preview-cta svg {
+    width: 12px;
+    height: 12px;
+  }
+  .c2-preview-legend {
+    left: 6px;
+    bottom: 6px;
+    font-size: 10px;
+    gap: 6px;
+    padding: 3px 7px;
+  }
+  /* PFZ map: keep controls on one scrollable row and the map clear */
+  .c2-map-controls {
+    top: 8px;
+    left: 48px;
+    right: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .c2-map-controls::-webkit-scrollbar {
+    display: none;
+  }
+  .c2-map-chip {
+    flex-shrink: 0;
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+  .c2-map-legend {
+    right: 6px;
+    bottom: 6px;
+    padding: 5px 7px;
+    font-size: 10px;
+  }
+  .c2-map-legend .c2-legend-note {
+    display: none;
+  }
+  .c2-legend-bar {
+    width: 90px;
+  }
+  .c2-day-bar {
+    display: none; /* the day dropdown in the header does this on mobile */
+  }
+  /* "Why this zone?" zone picker: one compact scrollable row */
+  .c2-zone-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .c2-zone-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .c2-zone-chip {
+    flex-shrink: 0;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+}
+
+/* "Why this zone?" summary: compact on mobile */
+@media (max-width: 600px) {
+  .c2-explain-summary {
+    gap: 7px;
+    margin-top: 10px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.45;
+    border-radius: 10px;
+  }
+  .c2-explain-summary svg {
+    width: 15px;
+    height: 15px;
+    margin-top: 1px;
+  }
+}
+
+/* Check-now button: compact pill on desktop too (btn-primary is full-width by default) */
+.c1-check-btn {
+  width: auto;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(28, 126, 214, 0.25);
+}
+/* "Why this zone?" one-line summary on mobile */
+.c2-summary-short {
+  display: none;
+}
+@media (max-width: 600px) {
+  .c2-summary-long {
+    display: none;
+  }
+  .c2-summary-short {
+    display: inline;
+  }
 }

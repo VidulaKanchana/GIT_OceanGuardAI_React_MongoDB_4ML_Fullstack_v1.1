@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Fish, Loader2, Navigation, Thermometer, Droplets, Waves } from "lucide-react";
+import { ChevronRight, Fish, Loader2, Navigation, Thermometer, Droplets, Waves } from "lucide-react";
 
 /**
  * Component 2 — PFZ map tab.
- * Every 0.083° ocean cell (≈9 km) drawn as one image overlay:
- * PFZ class, chance of High, sea temperature or chlorophyll, plus
- * surface-current arrows, the boat's reach circle and the home harbour.
+ * Every 0.083° ocean cell (≈9 km) is blended into a smooth colour field
+ * (PFZ class, chance of High, sea temperature or chlorophyll). Ocean
+ * currents flow over it as animated particles, top zones pulse, and the
+ * boat's reach circle and home harbour are drawn on top.
+ * `preview` renders a small, non-interactive version that opens the full map.
  */
 
 const STEP = 1 / 12;
@@ -15,7 +17,9 @@ const LAT0 = 4.5;
 const LON0 = 78.0;
 const NLAT = 79; // 4.5 – 11.0
 const NLON = 67; // 78.0 – 83.5
-const PX = 8; // canvas pixels per cell
+const PX = 10; // output pixels per cell (smoothly interpolated)
+const CURRENT_SPEED = 2.4; // screen px per frame for 1 m/s at zoom 7
+const PARTICLE_FADE = 0.93;
 
 const LEVEL_RGB = [
   [220, 38, 38],
@@ -66,19 +70,20 @@ function cellIndex(lat, lon) {
   return [Math.round((lat - LAT0) / STEP), Math.round((lon - LON0) / STEP)];
 }
 
-function drawOverlay(field, frame, layer, showCurrents) {
-  const canvas = document.createElement("canvas");
-  canvas.width = NLON * PX;
-  canvas.height = NLAT * PX;
-  const ctx = canvas.getContext("2d");
+function drawOverlay(field, frame, layer) {
+  // One pixel per cell, then upscale with smoothing so the field reads as a continuous sea surface
+  const small = document.createElement("canvas");
+  small.width = NLON;
+  small.height = NLAT;
+  const sctx = small.getContext("2d");
   const n = field.lat.length;
   for (let k = 0; k < n; k += 1) {
     const [i, j] = cellIndex(field.lat[k], field.lon[k]);
     let rgb;
-    let alpha = 0.78;
+    let alpha = 0.8;
     if (layer === "pfz") {
       rgb = LEVEL_RGB[frame.level[k]];
-      alpha = 0.45 + 0.4 * (Math.max(frame.prob_high[k], 34) / 100);
+      alpha = 0.5 + 0.38 * (Math.max(frame.prob_high[k], 34) / 100);
     } else if (layer === "prob") {
       rgb = ramp(PROB_STOPS, frame.prob_high[k]);
     } else if (layer === "sst") {
@@ -88,45 +93,60 @@ function drawOverlay(field, frame, layer, showCurrents) {
       if (frame.chl[k] == null) continue;
       rgb = ramp(CHL_STOPS, Math.log10(Math.max(frame.chl[k], 0.005)));
     }
-    ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
-    ctx.fillRect(j * PX, (NLAT - 1 - i) * PX, PX, PX);
+    sctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
+    sctx.fillRect(j, NLAT - 1 - i, 1, 1);
   }
-
-  if (showCurrents) {
-    ctx.strokeStyle = "rgba(15,23,42,0.75)";
-    ctx.fillStyle = "rgba(15,23,42,0.75)";
-    ctx.lineWidth = 1.4;
-    for (let k = 0; k < n; k += 1) {
-      const [i, j] = cellIndex(field.lat[k], field.lon[k]);
-      if (i % 3 !== 1 || j % 3 !== 1) continue;
-      const u = frame.u[k];
-      const v = frame.v[k];
-      if (u == null || v == null) continue;
-      const speed = Math.hypot(u, v);
-      if (speed < 0.03) continue;
-      const len = Math.min(3 * PX, 6 + speed * 22);
-      const cx = j * PX + PX / 2;
-      const cy = (NLAT - 1 - i) * PX + PX / 2;
-      const ux = u / speed;
-      const uy = -v / speed;
-      const x1 = cx - (ux * len) / 2;
-      const y1 = cy - (uy * len) / 2;
-      const x2 = cx + (ux * len) / 2;
-      const y2 = cy + (uy * len) / 2;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-      const ah = 4;
-      ctx.beginPath();
-      ctx.moveTo(x2, y2);
-      ctx.lineTo(x2 - ux * ah - uy * ah * 0.6, y2 - uy * ah + ux * ah * 0.6);
-      ctx.lineTo(x2 - ux * ah + uy * ah * 0.6, y2 - uy * ah - ux * ah * 0.6);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
+  const canvas = document.createElement("canvas");
+  canvas.width = NLON * PX;
+  canvas.height = NLAT * PX;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL();
+}
+
+// Regular u/v grids for one frame, so particles can sample currents quickly
+function currentGrid(field, frame) {
+  const u = new Float32Array(NLAT * NLON).fill(NaN);
+  const v = new Float32Array(NLAT * NLON).fill(NaN);
+  for (let k = 0; k < field.lat.length; k += 1) {
+    if (frame.u[k] == null || frame.v[k] == null) continue;
+    const [i, j] = cellIndex(field.lat[k], field.lon[k]);
+    if (i < 0 || j < 0 || i >= NLAT || j >= NLON) continue;
+    u[i * NLON + j] = frame.u[k];
+    v[i * NLON + j] = frame.v[k];
+  }
+  return { u, v };
+}
+
+function sampleCurrent(g, lat, lon) {
+  const fi = (lat - LAT0) / STEP;
+  const fj = (lon - LON0) / STEP;
+  const i0 = Math.floor(fi);
+  const j0 = Math.floor(fj);
+  if (i0 < 0 || j0 < 0 || i0 >= NLAT - 1 || j0 >= NLON - 1) return null;
+  const di = fi - i0;
+  const dj = fj - j0;
+  const at = (arr, i, j) => arr[i * NLON + j];
+  const corners = [
+    [i0, j0, (1 - di) * (1 - dj)],
+    [i0 + 1, j0, di * (1 - dj)],
+    [i0, j0 + 1, (1 - di) * dj],
+    [i0 + 1, j0 + 1, di * dj],
+  ];
+  let su = 0;
+  let sv = 0;
+  let sw = 0;
+  for (const [i, j, w] of corners) {
+    const uu = at(g.u, i, j);
+    if (Number.isNaN(uu)) continue;
+    su += uu * w;
+    sv += at(g.v, i, j) * w;
+    sw += w;
+  }
+  if (sw < 0.35) return null; // mostly land
+  return [su / sw, sv / sw];
 }
 
 const OVERLAY_BOUNDS = [
@@ -134,7 +154,7 @@ const OVERLAY_BOUNDS = [
   [LAT0 + (NLAT - 1) * STEP + STEP / 2, LON0 + (NLON - 1) * STEP + STEP / 2],
 ];
 
-export default function PfzFieldMap({ lang, fetchPfzField, refreshKey, dayIndex, onDayChange, data, activeZone, onZoneSelect }) {
+export default function PfzFieldMap({ lang, fetchPfzField, refreshKey = 0, dayIndex = 0, onDayChange, data, activeZone, onZoneSelect, preview = false, onOpen }) {
   const si = lang === "si";
   const [field, setField] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -148,8 +168,11 @@ export default function PfzFieldMap({ lang, fetchPfzField, refreshKey, dayIndex,
   const marksRef = useRef(null);
   const fieldRef = useRef(null);
   const dayRef = useRef(dayIndex);
+  const flowRef = useRef(null);
+  const showCurRef = useRef(showCurrents);
   fieldRef.current = field;
   dayRef.current = dayIndex;
+  showCurRef.current = showCurrents;
 
   const index = useMemo(() => {
     if (!field) return null;
@@ -177,41 +200,136 @@ export default function PfzFieldMap({ lang, fetchPfzField, refreshKey, dayIndex,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshKey]);
 
-  // Map (once)
+  // Map + current particles (once)
   useEffect(() => {
-    const map = L.map(containerRef.current, { center: [7.7, 80.7], zoom: 7, minZoom: 6, maxZoom: 11 });
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap" }).addTo(map);
+    const map = preview
+      ? L.map(containerRef.current, {
+          center: [7.8, 80.7],
+          zoom: 6,
+          zoomControl: false,
+          attributionControl: false,
+          dragging: false,
+          scrollWheelZoom: false,
+          doubleClickZoom: false,
+          touchZoom: false,
+          boxZoom: false,
+          keyboard: false,
+        })
+      : L.map(containerRef.current, { center: [7.7, 80.7], zoom: 7, minZoom: 6, maxZoom: 11 });
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap",
+      className: "og-dark-tiles",
+    }).addTo(map);
     marksRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
-    map.on("click", (e) => {
-      const f = fieldRef.current;
-      const idx = indexRef.current;
-      if (!f || !idx) return;
-      const [i, j] = cellIndex(e.latlng.lat, e.latlng.lng);
-      const k = idx.get(i * 1000 + j);
-      if (k == null) return;
-      const fr = f.frames[dayRef.current] || f.frames[0];
-      const lvl = ["Low", "Medium", "High"][fr.level[k]];
-      const lvlSi = { Low: "අඩු", Medium: "මධ්‍යම", High: "වැඩි" }[lvl];
-      const spd = fr.u[k] != null ? Math.hypot(fr.u[k], fr.v[k]).toFixed(2) : "--";
-      L.popup()
-        .setLatLng([f.lat[k], f.lon[k]])
-        .setContent(
-          `<div style="font-size:12px;line-height:1.55">
-            <b>${f.lat[k].toFixed(3)}°N, ${f.lon[k].toFixed(3)}°E</b><br/>
-            PFZ: <b style="color:rgb(${LEVEL_RGB[fr.level[k]].join(",")})">${si ? lvlSi : lvl}</b> · ${si ? "ඉහළ සම්භාවිතාව" : "High chance"} <b>${fr.prob_high[k]}%</b><br/>
-            ${si ? "උෂ්ණත්වය" : "SST"}: <b>${fr.sst[k] ?? "--"}°C</b> · Chl: <b>${fr.chl[k] ?? "--"}</b> mg/m³<br/>
-            ${si ? "ධාරාව" : "Current"}: <b>${spd} m/s</b> · ${si ? "ගැඹුර" : "Depth"}: <b>${f.depth[k] ?? "--"} m</b>
-          </div>`
-        )
-        .openOn(map);
+    const canvas = document.createElement("canvas");
+    Object.assign(canvas.style, { position: "absolute", top: 0, left: 0, pointerEvents: "none", zIndex: 450 });
+    map.getContainer().appendChild(canvas);
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let particles = [];
+    let moving = false;
+    let raf = 0;
+
+    const spawn = (size = map.getSize()) => ({
+      x: Math.random() * size.x,
+      y: Math.random() * size.y,
+      age: Math.floor(Math.random() * 80),
+      max: 60 + Math.floor(Math.random() * 80),
     });
+    const resize = () => {
+      const size = map.getSize();
+      canvas.width = size.x * dpr;
+      canvas.height = size.y * dpr;
+      canvas.style.width = `${size.x}px`;
+      canvas.style.height = `${size.y}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.max(250, Math.min(1800, Math.round((size.x * size.y) / 600)));
+      particles = Array.from({ length: count }, () => spawn(size));
+    };
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const size = map.getSize();
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.fillStyle = `rgba(0,0,0,${PARTICLE_FADE})`;
+      ctx.fillRect(0, 0, size.x, size.y);
+      ctx.globalCompositeOperation = "source-over";
+      const g = flowRef.current;
+      if (moving || !showCurRef.current || !g) {
+        if (!showCurRef.current) ctx.clearRect(0, 0, size.x, size.y);
+        return;
+      }
+      const scale = CURRENT_SPEED * Math.pow(2, map.getZoom() - 7);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(255,255,255,0.8)";
+      ctx.beginPath();
+      for (let k = 0; k < particles.length; k += 1) {
+        const p = particles[k];
+        const ll = map.containerPointToLatLng([p.x, p.y]);
+        const uv = sampleCurrent(g, ll.lat, ll.lng);
+        if (!uv || p.age > p.max) {
+          particles[k] = spawn(size);
+          continue;
+        }
+        const nx = p.x + uv[0] * scale;
+        const ny = p.y - uv[1] * scale;
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(nx, ny);
+        p.x = nx;
+        p.y = ny;
+        p.age += 1;
+      }
+      ctx.stroke();
+    };
+    const onMoveStart = () => {
+      moving = true;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    };
+    const onMoveEnd = () => {
+      moving = false;
+      resize();
+    };
+    map.on("movestart zoomstart", onMoveStart);
+    map.on("moveend zoomend resize", onMoveEnd);
+    resize();
+    if (!still) tick();
+
+    if (!preview) {
+      map.on("click", (e) => {
+        const f = fieldRef.current;
+        const idx = indexRef.current;
+        if (!f || !idx) return;
+        const [i, j] = cellIndex(e.latlng.lat, e.latlng.lng);
+        const k = idx.get(i * 1000 + j);
+        if (k == null) return;
+        const fr = f.frames[dayRef.current] || f.frames[0];
+        const lvl = ["Low", "Medium", "High"][fr.level[k]];
+        const lvlSi = { Low: "අඩු", Medium: "මධ්‍යම", High: "වැඩි" }[lvl];
+        const spd = fr.u[k] != null ? Math.hypot(fr.u[k], fr.v[k]).toFixed(2) : "--";
+        L.popup()
+          .setLatLng([f.lat[k], f.lon[k]])
+          .setContent(
+            `<div style="font-size:12px;line-height:1.55">
+              <b>${f.lat[k].toFixed(3)}°N, ${f.lon[k].toFixed(3)}°E</b><br/>
+              PFZ: <b style="color:rgb(${LEVEL_RGB[fr.level[k]].join(",")})">${si ? lvlSi : lvl}</b> · ${si ? "ඉහළ සම්භාවිතාව" : "High chance"} <b>${fr.prob_high[k]}%</b><br/>
+              ${si ? "උෂ්ණත්වය" : "SST"}: <b>${fr.sst[k] ?? "--"}°C</b> · Chl: <b>${fr.chl[k] ?? "--"}</b> mg/m³<br/>
+              ${si ? "ධාරාව" : "Current"}: <b>${spd} m/s</b> · ${si ? "ගැඹුර" : "Depth"}: <b>${f.depth[k] ?? "--"} m</b>
+            </div>`
+          )
+          .openOn(map);
+      });
+    }
 
     return () => {
+      cancelAnimationFrame(raf);
+      map.off();
+      canvas.remove();
       map.remove();
       mapRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Overlay image
@@ -224,9 +342,10 @@ export default function PfzFieldMap({ lang, fetchPfzField, refreshKey, dayIndex,
     }
     if (!field) return;
     const frame = field.frames[dayIndex] || field.frames[0];
-    const url = drawOverlay(field, frame, layer, showCurrents);
-    overlayRef.current = L.imageOverlay(url, OVERLAY_BOUNDS, { opacity: 0.85, interactive: false, className: "c2-pfz-overlay" }).addTo(map);
-  }, [field, dayIndex, layer, showCurrents]);
+    flowRef.current = currentGrid(field, frame);
+    const url = drawOverlay(field, frame, layer);
+    overlayRef.current = L.imageOverlay(url, OVERLAY_BOUNDS, { opacity: 0.88, interactive: false, className: "c2-pfz-overlay" }).addTo(map);
+  }, [field, dayIndex, layer]);
 
   // Harbour, reach circle, recommended zones, selected route
   useEffect(() => {
@@ -238,7 +357,7 @@ export default function PfzFieldMap({ lang, fetchPfzField, refreshKey, dayIndex,
     const { lat, lon, harbour } = data.origin;
     L.circle([lat, lon], {
       radius: data.limits.max_range_km * 1000,
-      color: "#0b4f8c",
+      color: "#7dd3fc",
       weight: 2,
       dashArray: "6 6",
       fill: false,
@@ -246,24 +365,25 @@ export default function PfzFieldMap({ lang, fetchPfzField, refreshKey, dayIndex,
     L.circleMarker([lat, lon], { radius: 8, fillColor: "#0b4f8c", color: "#fff", weight: 3, fillOpacity: 1 })
       .bindTooltip(harbour.replace(" Fisheries Harbour", ""), { direction: "top" })
       .addTo(g);
-    (data.top_zones || []).slice(0, 8).forEach((z, n) => {
+    (data.top_zones || []).slice(0, preview ? 5 : 8).forEach((z, n) => {
       const sel = activeZone && activeZone.cell === z.cell;
       L.marker([z.lat, z.lon], {
         icon: L.divIcon({
           className: "c2-zone-pin",
-          html: `<div style="width:${sel ? 28 : 22}px;height:${sel ? 28 : 22}px;border-radius:50%;background:${sel ? "#0e6bb3" : "#fff"};color:${sel ? "#fff" : "#0b4f8c"};border:2px solid #0b4f8c;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.35)">${n + 1}</div>`,
+          html: `<span class="c2-zone-pulse${n === 0 || sel ? " c2-zone-pulse--strong" : ""}"></span><div style="position:relative;width:${sel ? 28 : 22}px;height:${sel ? 28 : 22}px;border-radius:50%;background:${sel ? "#0e6bb3" : "#fff"};color:${sel ? "#fff" : "#0b4f8c"};border:2px solid #0b4f8c;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.35)">${n + 1}</div>`,
           iconSize: [sel ? 28 : 22, sel ? 28 : 22],
           iconAnchor: [sel ? 14 : 11, sel ? 14 : 11],
         }),
         zIndexOffset: sel ? 1000 : 500,
       })
-        .on("click", () => onZoneSelect?.(z))
+        .on("click", () => !preview && onZoneSelect?.(z))
         .addTo(g);
     });
-    if (activeZone) {
-      L.polyline([[lat, lon], [activeZone.lat, activeZone.lon]], { color: "#0b4f8c", weight: 3, dashArray: "8 6" }).addTo(g);
+    if (activeZone && !preview) {
+      L.polyline([[lat, lon], [activeZone.lat, activeZone.lon]], { color: "#7dd3fc", weight: 3, dashArray: "8 6", className: "c2-route-flow" }).addTo(g);
     }
-  }, [data, activeZone, onZoneSelect]);
+    if (preview && map.getZoom() === 6) map.setView([lat, lon], 7, { animate: false });
+  }, [data, activeZone, onZoneSelect, preview]);
 
   const frames = field?.frames || [];
   const dayLabel = (k) => {
@@ -274,6 +394,52 @@ export default function PfzFieldMap({ lang, fetchPfzField, refreshKey, dayIndex,
   };
 
   const chip = (active) => `c2-map-chip${active ? " active" : ""}`;
+
+  if (preview) {
+    const open = () => onOpen && onOpen();
+    const fr = frames[dayIndex] || frames[0];
+    return (
+      <div
+        className="c1-field-map-wrap c1-field-preview"
+        role="button"
+        tabIndex={0}
+        onClick={open}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && open()}
+        aria-label={si ? "PFZ සිතියම විවෘත කරන්න" : "Open the PFZ map"}
+      >
+        <div ref={containerRef} className="c1-field-map c1-field-map-preview c2-pfz-map" />
+        <div className="c1-field-preview-tag">
+          <span className="og-live-dot" /> {si ? "PFZ සිතියම" : "PFZ map"}
+          {fr ? ` · ${fr.target_date}` : ""}
+        </div>
+        <div className="c2-preview-legend">
+          {[
+            [2, si ? "වැඩි" : "High"],
+            [1, si ? "මධ්‍යම" : "Med"],
+            [0, si ? "අඩු" : "Low"],
+          ].map(([k, label]) => (
+            <span key={k}>
+              <i style={{ background: `rgb(${LEVEL_RGB[k].join(",")})` }} /> {label}
+            </span>
+          ))}
+        </div>
+        <div className="c1-field-preview-cta">
+          {si ? "සම්පූර්ණ සිතියම විවෘත කරන්න" : "Open full map"} <ChevronRight size={14} />
+        </div>
+        {(loading || error) && (
+          <div className="c1-field-preview-overlay">
+            {loading ? (
+              <>
+                <Loader2 size={15} className="spin" /> {si ? "සිතියම පූරණය වෙමින්..." : "Loading map..."}
+              </>
+            ) : (
+              error
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="card" style={{ padding: 12 }}>
@@ -339,7 +505,7 @@ export default function PfzFieldMap({ lang, fetchPfzField, refreshKey, dayIndex,
           )}
           {showCurrents && (
             <div className="c2-legend-note">
-              <Waves size={11} /> {si ? "ඊතල: සාගර ධාරා ගලන දිශාව" : "Arrows: current flow direction"}
+              <Waves size={11} /> {si ? "චලනය වන රේඛා: සාගර ධාරා ගලන දිශාව" : "Moving lines: ocean current flow"}
             </div>
           )}
         </div>
@@ -368,7 +534,7 @@ export default function PfzFieldMap({ lang, fetchPfzField, refreshKey, dayIndex,
       </div>
       <div className="c2-map-foot">
         <span>
-          {si ? "සෑම කොටුවක්ම ≈ 9 km · ඕනෑම තැනක් ඔබා අගයන් බලන්න" : "Each square ≈ 9 km · tap anywhere to see values"}
+          {si ? "විභේදනය ≈ 9 km · ඕනෑම තැනක් ඔබා අගයන් බලන්න" : "Resolution ≈ 9 km · tap anywhere to see values"}
         </span>
         {field?.frames?.[dayIndex] && (
           <span>

@@ -276,6 +276,9 @@ export default function SeaSafetyScreen({
               <span>{label}</span>
             </button>
           ))}
+          <div className="og-ai-note">
+            {(lang === "si") ? "AI මගින් වැරදි සිදුවිය හැක. වැදගත් තොරතුරු දෙවරක් පරීක්ෂා කරන්න." : "AI can make mistakes. Double-check important information."}
+          </div>
         </aside>
 
         <div className="c3-main">
@@ -532,7 +535,7 @@ function DecisionTab({ result, history, loading, lang, t, selectedBoat, mapConta
                 {si ? "AI අනාවැකිය (ඊළඟ පැය 4)" : "AI Forecast (next 4 hours)"}
               </h3>
               <div style={cardSub}>
-                {result.model_info?.model_name} · {si ? "නිරවද්‍යතාව" : "accuracy"}{" "}
+                {si ? "නිරවද්‍යතාව" : "accuracy"}{" "}
                 {result.model_info ? Math.round(result.model_info.accuracy * 1000) / 10 : "--"}%
               </div>
               {[

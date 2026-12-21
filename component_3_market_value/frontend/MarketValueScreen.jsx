@@ -380,6 +380,9 @@ export default function MarketValueScreen({
             <Tag size={17} />
             <span>{lang === "si" ? "අද මිල ගණන්" : "Today's Prices"}</span>
           </button>
+          <div className="og-ai-note">
+            {(lang === "si") ? "AI මගින් වැරදි සිදුවිය හැක. වැදගත් තොරතුරු දෙවරක් පරීක්ෂා කරන්න." : "AI can make mistakes. Double-check important information."}
+          </div>
         </aside>
 
         {/* Main Content Panel */}
