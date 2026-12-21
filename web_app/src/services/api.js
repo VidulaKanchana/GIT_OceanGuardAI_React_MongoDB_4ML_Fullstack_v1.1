@@ -39,8 +39,13 @@ export async function updateProfile(payload) {
 }
 
 export async function predictSeaSafety(payload) {
-  const res = await api.post("/c1/safety", payload);
+  const res = await api.post("/c1/safety", payload, { timeout: 30000 });
   localStorage.setItem("og_last_c1", JSON.stringify(res.data));
+  return res.data;
+}
+
+export async function fetchSeaField(forceRefresh = false) {
+  const res = await api.get("/c1/field", { params: forceRefresh ? { refresh: "1" } : {}, timeout: 50000 });
   return res.data;
 }
 
@@ -59,7 +64,12 @@ export function getCachedC1() {
 }
 
 export async function fetchFishingZones(payload) {
-  const res = await api.post("/c2/zones", payload);
+  const res = await api.post("/c2/zones", payload, { timeout: 65000 });
+  return res.data;
+}
+
+export async function fetchPfzField(forceRefresh = false) {
+  const res = await api.get("/c2/field", { params: forceRefresh ? { refresh: 1 } : {}, timeout: 65000 });
   return res.data;
 }
 
@@ -70,6 +80,31 @@ export async function predictMarketValue(payload) {
 
 export async function fetchTodayPrices(harbourName) {
   const res = await api.get("/c3/prices", { params: { harbourName } });
+  return res.data;
+}
+
+export async function fetchFuelModel(boatType) {
+  const res = await api.get("/c4/model", { params: { boatType } });
+  return res.data;
+}
+
+export async function saveFuelLog(payload) {
+  const res = await api.post("/c4/logs", payload);
+  return res.data;
+}
+
+export async function fetchFuelLogs() {
+  const res = await api.get("/c4/logs");
+  return res.data;
+}
+
+export async function deleteFuelLog(id) {
+  const res = await api.delete(`/c4/logs/${id}`);
+  return res.data;
+}
+
+export async function predictFuel(payload) {
+  const res = await api.post("/c4/fuel", payload, { timeout: 65000 });
   return res.data;
 }
 

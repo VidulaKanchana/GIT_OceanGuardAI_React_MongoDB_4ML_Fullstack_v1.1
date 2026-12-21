@@ -147,7 +147,15 @@ function PureMarketsMap({ pricesData, lang }) {
   );
 }
 
-export default function MarketValueScreen({ user, lang, t, predictMarketValue, fetchTodayPrices }) {
+export default function MarketValueScreen({
+  user,
+  lang,
+  t,
+  predictMarketValue,
+  fetchTodayPrices,
+  sidebarOpen = false,
+  onSidebarClose,
+}) {
   const [subTab, setSubTab] = useState("best"); // best | map | prices
   const [showModal, setShowModal] = useState(true);
   const [species, setSpecies] = useState("Kelawalla");
@@ -337,11 +345,15 @@ export default function MarketValueScreen({ user, lang, t, predictMarketValue, f
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
       <div className="c3-layout">
         {/* Sidebar Navigation (Left on Desktop, Top pills on Mobile) */}
-        <aside className="c3-sidebar">
+        <aside className={`c3-sidebar ${sidebarOpen ? "open" : ""}`}>
+          <div className="drawer-head">{t.navMarket}</div>
           <button
             type="button"
             className={`c3-tab-btn ${subTab === "best" ? "active" : ""}`}
-            onClick={() => setSubTab("best")}
+            onClick={() => {
+              setSubTab("best");
+              onSidebarClose?.();
+            }}
           >
             <Award size={17} />
             <span>{lang === "si" ? "හොඳම වෙළඳපොළ" : "Best Market"}</span>
@@ -349,7 +361,10 @@ export default function MarketValueScreen({ user, lang, t, predictMarketValue, f
           <button
             type="button"
             className={`c3-tab-btn ${subTab === "map" ? "active" : ""}`}
-            onClick={() => setSubTab("map")}
+            onClick={() => {
+              setSubTab("map");
+              onSidebarClose?.();
+            }}
           >
             <MapIcon size={17} />
             <span>{lang === "si" ? "වෙළඳපොළ සිතියම" : "Markets Map"}</span>
@@ -357,7 +372,10 @@ export default function MarketValueScreen({ user, lang, t, predictMarketValue, f
           <button
             type="button"
             className={`c3-tab-btn ${subTab === "prices" ? "active" : ""}`}
-            onClick={() => setSubTab("prices")}
+            onClick={() => {
+              setSubTab("prices");
+              onSidebarClose?.();
+            }}
           >
             <Tag size={17} />
             <span>{lang === "si" ? "අද මිල ගණන්" : "Today's Prices"}</span>

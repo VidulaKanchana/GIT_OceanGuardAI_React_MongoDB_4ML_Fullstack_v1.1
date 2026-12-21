@@ -1,0 +1,146 @@
+{
+  "generated_from": "component_4_fuel_consumption/data/raw/real_fuel_references.json",
+  "speed_exponent": {
+    "outboard": {
+      "k": 1.752,
+      "r2": 0.993,
+      "points": [
+        {
+          "group": "18ft",
+          "speed_kn": 5.5,
+          "l_per_h": 2.6
+        },
+        {
+          "group": "18ft",
+          "speed_kn": 6.0,
+          "l_per_h": 3.12
+        },
+        {
+          "group": "18ft",
+          "speed_kn": 9.0,
+          "l_per_h": 6.57
+        },
+        {
+          "group": "SRL17",
+          "speed_kn": 6.0,
+          "l_per_h": 2.34
+        },
+        {
+          "group": "SRL17",
+          "speed_kn": 9.0,
+          "l_per_h": 4.401
+        }
+      ]
+    },
+    "inboard_diesel": {
+      "k": 3.32,
+      "r2": 0.98
+    }
+  },
+  "service_addition_fit_hp_per_t": {
+    "slope_per_kn": 0.25,
+    "intercept": -0.2667
+  },
+  "sfc_l_per_hp_h": {
+    "diesel": 0.25,
+    "outboard": 0.55
+  },
+  "median_2026_sea_state": {
+    "wind_gust_kmh": 31.29,
+    "swh_m": 1.41,
+    "drag_term": 0.16,
+    "rows": 182820
+  },
+  "boats": {
+    "IMUL": {
+      "avg_speed_kmh": 13.0,
+      "fuel_burn_l_per_hr": 8.92,
+      "fuel_burn_l_per_km": 0.686,
+      "speed_exponent": 3.32,
+      "calm_ratio": 0.73,
+      "weather_scale": 2.311,
+      "ops_l_per_hr": 3.12,
+      "fuel_type": "Auto Diesel",
+      "calm_l_per_hr": 6.52,
+      "previous": {
+        "fuel_type": "Auto Diesel",
+        "avg_speed_kmh": 14.0,
+        "fuel_burn_l_per_hr": 12.0,
+        "fuel_burn_l_per_km": 0.86
+      }
+    },
+    "DAY-B": {
+      "avg_speed_kmh": 13.0,
+      "fuel_burn_l_per_hr": 7.21,
+      "fuel_burn_l_per_km": 0.555,
+      "speed_exponent": 3.32,
+      "calm_ratio": 0.73,
+      "weather_scale": 2.311,
+      "ops_l_per_hr": 1.44,
+      "fuel_type": "Auto Diesel",
+      "calm_l_per_hr": 5.27,
+      "previous": {
+        "fuel_type": "Auto Diesel",
+        "avg_speed_kmh": 16.0,
+        "fuel_burn_l_per_hr": 8.0,
+        "fuel_burn_l_per_km": 0.5
+      }
+    },
+    "OFRP": {
+      "avg_speed_kmh": 16.7,
+      "fuel_burn_l_per_hr": 8.21,
+      "fuel_burn_l_per_km": 0.492,
+      "speed_exponent": 1.752,
+      "calm_ratio": 0.801,
+      "weather_scale": 1.553,
+      "ops_l_per_hr": 1.23,
+      "fuel_type": "Kerosene",
+      "calm_l_per_hr": 6.57,
+      "previous": {
+        "fuel_type": "Petrol 92",
+        "avg_speed_kmh": 22.0,
+        "fuel_burn_l_per_hr": 10.0,
+        "fuel_burn_l_per_km": 0.45
+      }
+    },
+    "MTRB": {
+      "avg_speed_kmh": 11.1,
+      "fuel_burn_l_per_hr": 2.77,
+      "fuel_burn_l_per_km": 0.25,
+      "speed_exponent": 1.752,
+      "calm_ratio": 0.844,
+      "weather_scale": 1.155,
+      "ops_l_per_hr": 0.28,
+      "fuel_type": "Kerosene",
+      "calm_l_per_hr": 2.34,
+      "previous": {
+        "fuel_type": "Petrol 92",
+        "avg_speed_kmh": 12.0,
+        "fuel_burn_l_per_hr": 4.0,
+        "fuel_burn_l_per_km": 0.33
+      }
+    }
+  },
+  "fuel_prices": {
+    "Auto Diesel": {
+      "price": 397.0,
+      "date": "2026-11-02",
+      "product": "Lanka Auto Diesel"
+    },
+    "Kerosene": {
+      "price": 285.0,
+      "date": "2026-06-02",
+      "product": "Lanka Kerosene"
+    },
+    "Petrol 92": {
+      "price": 394.0,
+      "date": "2026-11-30",
+      "product": "Lanka Petrol 92 Octane"
+    }
+  },
+  "assumptions": [
+    "Fishing-operation fuel (engine use while fishing/manoeuvring) = {'IMUL': 0.35, 'DAY-B': 0.2, 'OFRP': 0.15, 'MTRB': 0.1} × service burn per fishing hour - no published Sri Lankan figure; to be replaced by Fuel Log data.",
+    "IMUL service load 60% of installed power (BOBP operating guideline).",
+    "Wind and wave drag keep the original shape (gust above 12 km/h, waves above 0.5 m); only their scale is calibrated."
+  ]
+}

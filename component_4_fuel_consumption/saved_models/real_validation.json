@@ -1,0 +1,306 @@
+{
+  "engine_level": {
+    "description": "BOBP Colombo sea trials (calm water) - used for calibration, so this is an in-sample check",
+    "mape_pct": 1.9,
+    "rows": [
+      {
+        "id": "T1",
+        "boat": "18 ft (5.5 m) FRP, Yamaha 8BK 7 hp kerosene outboard",
+        "maps_to": "OFRP",
+        "speed_kmh": 10.2,
+        "real_l_per_km": 0.255,
+        "model_l_per_km": 0.251,
+        "error_pct": -1.5,
+        "in_model_speed_range": true,
+        "source": "BOBP_WP27"
+      },
+      {
+        "id": "T2",
+        "boat": "18 ft (5.5 m) FRP, Yamaha 8BK 7 hp kerosene outboard",
+        "maps_to": "OFRP",
+        "speed_kmh": 11.1,
+        "real_l_per_km": 0.281,
+        "model_l_per_km": 0.274,
+        "error_pct": -2.3,
+        "in_model_speed_range": true,
+        "source": "BOBP_WP27"
+      },
+      {
+        "id": "T3",
+        "boat": "18 ft (5.5 m) FRP, Yamaha 15AK 12 hp kerosene outboard",
+        "maps_to": "OFRP",
+        "speed_kmh": 16.7,
+        "real_l_per_km": 0.394,
+        "model_l_per_km": 0.39,
+        "error_pct": -1.1,
+        "in_model_speed_range": true,
+        "source": "BOBP_WP27"
+      },
+      {
+        "id": "T4",
+        "boat": "SRL-17 outrigger canoe (8.0 m), 7 hp kerosene outboard",
+        "maps_to": "MTRB",
+        "speed_kmh": 11.1,
+        "real_l_per_km": 0.211,
+        "model_l_per_km": 0.205,
+        "error_pct": -2.7,
+        "in_model_speed_range": true,
+        "source": "BOBP_WP27"
+      },
+      {
+        "id": "T5",
+        "boat": "SRL-17 outrigger canoe (8.0 m), 12 hp kerosene outboard",
+        "maps_to": "MTRB",
+        "speed_kmh": 16.7,
+        "real_l_per_km": 0.264,
+        "model_l_per_km": 0.325,
+        "error_pct": 22.9,
+        "in_model_speed_range": false,
+        "source": "BOBP_WP27"
+      }
+    ]
+  },
+  "trip_level": {
+    "description": "Independent Sri Lankan field figures (never used for fitting)",
+    "summary": {
+      "within": 3,
+      "overlap": 4,
+      "outside": 2
+    },
+    "consistent": 7,
+    "total": 9,
+    "rows": [
+      {
+        "id": "V1",
+        "maps_to": "OFRP",
+        "source": "NARA_2016_SUBSIDY",
+        "unit": "litres_per_trip",
+        "real": 45,
+        "model": [
+          9.1,
+          26.7
+        ],
+        "model_typical": 16.5,
+        "error_typical_pct": -63.4,
+        "verdict": "outside",
+        "basis": "BOBP: 18 ft FRP boats gillnet within 10 n miles (18.5 km) of shore; 4.0 h fishing; calm (10th pct) to rough (90th pct) 2026 sea"
+      },
+      {
+        "id": "V2",
+        "maps_to": "OFRP",
+        "source": "ECONOMYNEXT_FUEL_TRACKING",
+        "unit": "litres_per_day",
+        "real": 25,
+        "model": [
+          9.1,
+          26.7
+        ],
+        "model_typical": 16.5,
+        "error_typical_pct": -34.0,
+        "verdict": "within",
+        "basis": "BOBP: 18 ft FRP boats gillnet within 10 n miles (18.5 km) of shore; 4.0 h fishing; calm (10th pct) to rough (90th pct) 2026 sea"
+      },
+      {
+        "id": "V3",
+        "maps_to": "OFRP",
+        "source": "SL_GUARDIAN_2022",
+        "unit": "litres_per_day",
+        "real": [
+          10,
+          40
+        ],
+        "model": [
+          9.1,
+          26.7
+        ],
+        "model_typical": 16.5,
+        "error_typical_pct": -34.0,
+        "verdict": "overlap",
+        "basis": "BOBP: 18 ft FRP boats gillnet within 10 n miles (18.5 km) of shore; 4.0 h fishing; calm (10th pct) to rough (90th pct) 2026 sea"
+      },
+      {
+        "id": "V4",
+        "maps_to": "OFRP",
+        "source": "SUNDAY_TIMES_2022",
+        "unit": "litres_per_day",
+        "real": [
+          10,
+          20
+        ],
+        "model": [
+          9.1,
+          26.7
+        ],
+        "model_typical": 16.5,
+        "error_typical_pct": 9.9,
+        "verdict": "within",
+        "basis": "BOBP: 18 ft FRP boats gillnet within 10 n miles (18.5 km) of shore; 4.0 h fishing; calm (10th pct) to rough (90th pct) 2026 sea"
+      },
+      {
+        "id": "V5",
+        "maps_to": "DAY-B",
+        "source": "NARA_2016_SUBSIDY",
+        "unit": "litres_per_trip",
+        "real": 91,
+        "model": [
+          26.0,
+          84.7
+        ],
+        "model_typical": 50.0,
+        "error_typical_pct": -45.1,
+        "verdict": "outside",
+        "basis": "BOBP: 28 ft inboard boats fish up to 30 n miles (55.6 km) from shore; 6.0 h fishing; calm (10th pct) to rough (90th pct) 2026 sea"
+      },
+      {
+        "id": "V6",
+        "maps_to": "DAY-B",
+        "source": "CEPA_2022",
+        "unit": "litres_per_trip",
+        "real": 40,
+        "model": [
+          26.0,
+          84.7
+        ],
+        "model_typical": 50.0,
+        "error_typical_pct": 25.0,
+        "verdict": "within",
+        "basis": "BOBP: 28 ft inboard boats fish up to 30 n miles (55.6 km) from shore; 6.0 h fishing; calm (10th pct) to rough (90th pct) 2026 sea"
+      },
+      {
+        "id": "V7",
+        "maps_to": "IMUL",
+        "source": "FAO_2024_MULTIDAY",
+        "unit": "litres_per_sea_day",
+        "real": [
+          133,
+          1100
+        ],
+        "model": [
+          75,
+          217
+        ],
+        "verdict": "overlap",
+        "basis": "multi-day boats typically use between 8,000 and 11,000 liters of diesel a trip ÷ IOTC trip length 10-60 days; model 24 h from fishing-only to full steaming"
+      },
+      {
+        "id": "V8",
+        "maps_to": "IMUL",
+        "source": "SLIIT_SOLAR_MULTIDAY",
+        "unit": "litres_per_sea_day",
+        "real": [
+          117,
+          1200
+        ],
+        "model": [
+          75,
+          217
+        ],
+        "verdict": "overlap",
+        "basis": "7,000-12,000 litres of diesel per trip ÷ IOTC trip length 10-60 days; model 24 h from fishing-only to full steaming"
+      },
+      {
+        "id": "V9",
+        "maps_to": "IMUL",
+        "source": "CEPA_2022",
+        "unit": "litres_per_sea_day",
+        "real": [
+          133,
+          800
+        ],
+        "model": [
+          75,
+          217
+        ],
+        "verdict": "overlap",
+        "basis": "around 8,000 litres for a multi-day boat ÷ IOTC trip length 10-60 days; model 24 h from fishing-only to full steaming"
+      }
+    ]
+  },
+  "median_sea_state_2026": {
+    "wind_gust_kmh": 31.29,
+    "swh_m": 1.41,
+    "drag_term": 0.16,
+    "rows": 182820
+  },
+  "sources": {
+    "BOBP_WP27": {
+      "title": "Reducing the fuel costs of small fishing boats (BOBP/WP/27)",
+      "publisher": "FAO / Bay of Bengal Programme (Gulbrandsen, O.)",
+      "year": 1986,
+      "type": "measured sea trials, Colombo harbour, Sri Lanka (1982-83)",
+      "url": "https://www.fao.org/4/ad967e/ad967e00.pdf",
+      "mirror": "https://bobpigo.org/publications/BOBP_WP_27.pdf"
+    },
+    "NARA_2016_SUBSIDY": {
+      "title": "Fuel Subsidy in Sri Lanka Fisheries: Data Analysis and Possible Improvements (uses NARA 2016 survey data)",
+      "publisher": "ResearchGate paper",
+      "year": 2019,
+      "type": "field survey averages",
+      "url": "https://www.researchgate.net/publication/337533303_Fuel_Subsidy_in_Sri_Lanka_Fisheries_Data_Analysis_and_Possible_Improvements"
+    },
+    "ECONOMYNEXT_FUEL_TRACKING": {
+      "title": "Sri Lanka fisheries ministry to launch fuel tracking for 35,000 vessels",
+      "publisher": "EconomyNext",
+      "year": 2025,
+      "type": "government fuel allowance",
+      "url": "https://economynext.com/sri-lanka-fisheries-ministry-to-launch-fuel-tracking-for-35000-vessels-265575/"
+    },
+    "SL_GUARDIAN_2022": {
+      "title": "Sri Lanka: Unbearable Kerosene Attack",
+      "publisher": "Sri Lanka Guardian",
+      "year": 2022,
+      "type": "fishers' reported daily use",
+      "url": "http://www.srilankaguardian.org/2022/08/sri-lanka-unbearable-kerosene-attack.html"
+    },
+    "SUNDAY_TIMES_2022": {
+      "title": "Multiple crises imperil lives and livelihoods",
+      "publisher": "The Sunday Times (Sri Lanka)",
+      "year": 2022,
+      "type": "fisher's reported daily use",
+      "url": "https://www.sundaytimes.lk/220306/news/multiple-crises-imperil-lives-and-livelihoods-475453.html"
+    },
+    "CEPA_2022": {
+      "title": "There is no change or hope for us: gendered impacts of crises on coastal communities",
+      "publisher": "Centre for Poverty Analysis (CEPA), Negombo fieldwork",
+      "year": 2022,
+      "type": "field interviews",
+      "url": "https://cepa.lk/blog/there-is-no-change-or-hope-for-us-gendered-impacts-of-crises-on-coastal-communities/"
+    },
+    "FAO_2024_MULTIDAY": {
+      "title": "Sri Lanka given diesel saving fishing boat technology, advanced cooling to cut fish loss (FAO project)",
+      "publisher": "EconomyNext / ICSF",
+      "year": 2024,
+      "type": "FAO project figures",
+      "url": "https://economynext.com/sri-lanka-given-diesel-saving-fishing-boat-tech-advanced-cooling-to-cut-fish-loss-fao-184884/",
+      "mirror": "https://icsf.net/newss/sri-lanka-given-diesel-saving-fishing-boat-technology-advanced-cooling-to-cut-fish-loss/"
+    },
+    "SLIIT_SOLAR_MULTIDAY": {
+      "title": "Feasibility on introducing an alternative solar powered propelling system for multi-day fishing boats in Sri Lanka",
+      "publisher": "ResearchGate paper",
+      "year": 2021,
+      "type": "study figures",
+      "url": "https://www.researchgate.net/publication/356734905_Feasibility_on_introducing_an_alternative_solar_powered_propelling_system_for_multi-day_fishing_boats_in_Sri_Lanka"
+    },
+    "CENSUS_2007": {
+      "title": "Census of Fishing Boats 2006/2007 (Final Report)",
+      "publisher": "Ministry of Fisheries and Aquatic Resources, Sri Lanka",
+      "year": 2007,
+      "type": "national boat census",
+      "url": "https://www.fisheries.gov.lk/web/images/downloads/pdfs/census_of_fishing_boat.pdf"
+    },
+    "IOTC_2023_SL": {
+      "title": "IOTC-2023-SC26-NR25E Sri Lanka National Report",
+      "publisher": "Indian Ocean Tuna Commission",
+      "year": 2023,
+      "type": "official fleet statistics",
+      "url": "https://iotc.org/sites/default/files/documents/2023/11/IOTC-2023-SC26-NR25E_Sri_Lanka.pdf"
+    },
+    "CEYPETCO_API": {
+      "title": "Ceylon Petroleum Corporation - active fuel prices",
+      "publisher": "CEYPETCO",
+      "year": 2026,
+      "type": "live official prices (fetched by the app)",
+      "url": "https://api.ceypetco.gov.lk/api/admin/fuel-prices/active?limit=100"
+    }
+  }
+}

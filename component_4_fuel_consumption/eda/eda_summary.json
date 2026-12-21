@@ -1,0 +1,34 @@
+{
+  "rows_analyzed": 48000,
+  "mean_fuel_liters": 63.05,
+  "mean_cost_lkr": 18168.05,
+  "metrics": {
+    "component": "Component 4 - Journey Fuel Consumption Estimation (Shan)",
+    "best_model": "LightGBM",
+    "split_date": "2026-10-05",
+    "train_rows": 38220,
+    "test_rows": 9780,
+    "metrics": {
+      "Ridge": {
+        "mae_liters": 8.51,
+        "rmse_liters": 12.27,
+        "r2": 0.9793
+      },
+      "RandomForest": {
+        "mae_liters": 2.06,
+        "rmse_liters": 4.83,
+        "r2": 0.9968
+      },
+      "XGBoost": {
+        "mae_liters": 1.78,
+        "rmse_liters": 3.97,
+        "r2": 0.9978
+      },
+      "LightGBM": {
+        "mae_liters": 1.77,
+        "rmse_liters": 3.82,
+        "r2": 0.998
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@ import mongoose from "mongoose";
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
 import { authRequired, signToken } from "./middleware/auth.js";
+import FuelLog from "./models/FuelLog.js";
 import SafetyLog from "./models/SafetyLog.js";
 import User from "./models/User.js";
 
@@ -153,9 +154,12 @@ app.post("/api/c1/safety", authRequired, async (req, res) => {
       lon: req.body.lon ?? null,
       harbour_name: req.body.harbourName || user.homeHarbour,
       timestamp: req.body.timestamp || new Date().toISOString(),
+      use_live: req.body.useLive !== false,
+      force_refresh: req.body.forceRefresh === true,
     };
 
-    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c1`, payload, { timeout: 10000 });
+    // Live weather fetch (Open-Meteo) can take a few seconds on a cold cache
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c1`, payload, { timeout: 25000 });
     const data = mlRes.data;
 
     // Save prediction history in MongoDB (non-blocking error safety)
@@ -186,6 +190,21 @@ app.post("/api/c1/safety", authRequired, async (req, res) => {
   }
 });
 
+// Component 1 live wind & wave field for the Map View tab
+app.get("/api/c1/field", authRequired, async (req, res) => {
+  try {
+    const r = await axios.get(`${ML_SERVICE_URL}/field/c1`, {
+      params: { force_refresh: req.query.refresh === "1" },
+      timeout: 45000,
+    });
+    res.json(r.data);
+  } catch (err) {
+    res.status(err.response?.status || 503).json({
+      error: err.response?.data?.detail || "Live sea map data unavailable",
+    });
+  }
+});
+
 // Component 1 History (latest 10 checks for logged-in user)
 app.get("/api/c1/history", authRequired, async (req, res) => {
   const logs = await SafetyLog.find({ userId: req.userId })
@@ -207,14 +226,33 @@ app.post("/api/c2/zones", authRequired, async (req, res) => {
       harbour_name: req.body.harbourName || user.homeHarbour,
       date: req.body.date || new Date().toISOString().slice(0, 10),
       top_k: req.body.topK || 12,
+      day_index: Number.isInteger(req.body.dayIndex) ? req.body.dayIndex : null,
+      force_refresh: req.body.forceRefresh === true,
     };
 
-    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c2`, payload, { timeout: 15000 });
+    // First live ocean fetch can take ~20 s
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c2`, payload, { timeout: 60000 });
     res.json(mlRes.data);
   } catch (err) {
     console.error("C2 zones error:", err.response?.data || err.message);
     res.status(err.response?.status || 500).json({
       error: err.response?.data?.detail || "PFZ zone prediction failed",
+    });
+  }
+});
+
+// Component 2 PFZ field (all ocean cells, 3 days) for the PFZ map
+app.get("/api/c2/field", authRequired, async (req, res) => {
+  try {
+    const mlRes = await axios.get(`${ML_SERVICE_URL}/field/c2`, {
+      params: { force_refresh: req.query.refresh === "1" },
+      timeout: 60000,
+    });
+    res.json(mlRes.data);
+  } catch (err) {
+    console.error("C2 field error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({
+      error: err.response?.data?.detail || "PFZ map data unavailable",
     });
   }
 });
@@ -267,6 +305,151 @@ app.post("/api/c3/market", authRequired, async (req, res) => {
     res.status(err.response?.status || 500).json({
       error: err.response?.data?.detail || "Market value prediction failed",
     });
+  }
+});
+
+// Component 4 Fuel Log helpers: real logged trips -> per boat-type calibration
+const FUEL_LOG_RATIO_BOUNDS = [0.2, 5]; // ignore obviously wrong entries
+
+function median(values) {
+  if (!values.length) return null;
+  const s = [...values].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+async function fuelLogStats(boatType) {
+  const logs = await FuelLog.find({
+    boatType,
+    ratio: { $gte: FUEL_LOG_RATIO_BOUNDS[0], $lte: FUEL_LOG_RATIO_BOUNDS[1] },
+  })
+    .sort({ createdAt: -1 })
+    .limit(500)
+    .select("ratio predictedLiters actualLiters");
+  const ratios = logs.map((l) => l.ratio);
+  const ape = logs.map((l) => Math.abs(l.predictedLiters - l.actualLiters) / l.actualLiters);
+  return {
+    boatType,
+    n: logs.length,
+    medianRatio: median(ratios),
+    mapePct: ape.length ? Math.round((ape.reduce((a, b) => a + b, 0) / ape.length) * 1000) / 10 : null,
+  };
+}
+
+// Component 4 Journey Fuel Consumption Prediction (live route conditions + CEYPETCO price)
+app.post("/api/c4/fuel", authRequired, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const num = (v) => (v === undefined || v === null || v === "" ? null : Number(v));
+    const payload = {
+      boat_type: req.body.boatType || user.boatType,
+      distance_km: num(req.body.distanceKm),
+      heading_deg: Number(req.body.headingDeg ?? 180),
+      round_trip: req.body.roundTrip !== false,
+      planned_speed_kmh: num(req.body.plannedSpeedKmh),
+      harbour_name: req.body.harbourName || user.homeHarbour,
+      destination_mode: req.body.destinationMode || "manual",
+      dest_lat: num(req.body.destLat),
+      dest_lon: num(req.body.destLon),
+      fishing_hours: num(req.body.fishingHours),
+      departure_offset_h: Number(req.body.departureOffsetH || 0),
+      force_refresh: req.body.forceRefresh === true,
+    };
+    try {
+      const stats = await fuelLogStats(payload.boat_type);
+      if (stats.n > 0 && stats.medianRatio) {
+        payload.fuel_log_ratio = stats.medianRatio;
+        payload.fuel_log_n = stats.n;
+      }
+    } catch (e) {
+      console.error("Fuel log stats error:", e.message);
+    }
+
+    // First call may need the live sea grids (~20-30 s)
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c4`, payload, { timeout: 60000 });
+    res.json(mlRes.data);
+  } catch (err) {
+    console.error("C4 fuel error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({
+      error: err.response?.data?.detail || "Fuel prediction failed",
+    });
+  }
+});
+
+// Component 4 Fuel Log: save the real litres used on a trip
+app.post("/api/c4/logs", authRequired, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+    const num = (v) => (v === undefined || v === null || v === "" ? undefined : Number(v));
+    const predicted = num(req.body.predictedLiters);
+    const actual = num(req.body.actualLiters);
+    if (!(predicted > 0) || !(actual > 0) || actual > 20000) {
+      return res.status(400).json({ error: "predictedLiters and actualLiters (0-20000) are required" });
+    }
+    const log = await FuelLog.create({
+      userId: user._id,
+      boatType: req.body.boatType || user.boatType,
+      harbour: req.body.harbour || user.homeHarbour,
+      tripDate: req.body.tripDate ? new Date(req.body.tripDate) : new Date(),
+      oneWayKm: num(req.body.oneWayKm),
+      roundTrip: req.body.roundTrip !== false,
+      fishingHours: num(req.body.fishingHours),
+      fuelType: req.body.fuelType,
+      predictedLiters: predicted,
+      actualLiters: actual,
+      ratio: actual / predicted,
+      avgGustKmh: num(req.body.avgGustKmh),
+      avgWaveM: num(req.body.avgWaveM),
+      destLat: num(req.body.destLat),
+      destLon: num(req.body.destLon),
+      notes: typeof req.body.notes === "string" ? req.body.notes.slice(0, 300) : undefined,
+    });
+    res.status(201).json({ log, stats: await fuelLogStats(log.boatType) });
+  } catch (err) {
+    console.error("C4 fuel log error:", err.message);
+    res.status(500).json({ error: "Could not save the fuel log" });
+  }
+});
+
+// Component 4 Fuel Log: my latest trips + pooled stats per boat type
+app.get("/api/c4/logs", authRequired, async (req, res) => {
+  try {
+    const logs = await FuelLog.find({ userId: req.userId }).sort({ tripDate: -1 }).limit(20);
+    const boats = ["IMUL", "DAY-B", "OFRP", "MTRB"];
+    const stats = await Promise.all(boats.map((b) => fuelLogStats(b)));
+    res.json({ logs, stats });
+  } catch (err) {
+    console.error("C4 fuel log list error:", err.message);
+    res.status(500).json({ error: "Could not load fuel logs" });
+  }
+});
+
+// Component 4 Fuel Log: delete one of my entries
+app.delete("/api/c4/logs/:id", authRequired, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: "Bad id" });
+    const r = await FuelLog.deleteOne({ _id: req.params.id, userId: req.userId });
+    if (!r.deletedCount) return res.status(404).json({ error: "Log not found" });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: "Could not delete the fuel log" });
+  }
+});
+
+// Component 4 model report (training metrics + physics curves)
+app.get("/api/c4/model", authRequired, async (req, res) => {
+  try {
+    const mlRes = await axios.get(`${ML_SERVICE_URL}/meta/c4`, {
+      params: { boat_type: req.query.boatType || "DAY-B" },
+      timeout: 15000,
+    });
+    res.json(mlRes.data);
+  } catch (err) {
+    console.error("C4 model report error:", err.response?.data || err.message);
+    res.status(err.response?.status || 500).json({ error: err.response?.data?.detail || "Model report unavailable" });
   }
 });
 
