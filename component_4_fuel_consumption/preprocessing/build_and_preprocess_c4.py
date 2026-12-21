@@ -3,7 +3,9 @@ Component 4 — Journey Fuel Consumption Estimation (Shan)
 Physics-Constrained Dataset Builder & Preprocessing Pipeline
 
 Combines:
-  - boat_fuel_specs.json (IMUL, DAY-B, OFRP, MTRB speeds, burn rates, CEYPETCO prices)
+  - boat_fuel_specs.json — calibrated from REAL published data by calibrate_specs.py
+    (BOBP Colombo sea trials, boat census, NARA survey; see real_fuel_references.json):
+    service speed, burn rate, speed exponent, calm-water ratio, weather scale, fuel type
   - habour.json (16 SLFHC fisheries harbours)
   - Real 2026 Sri Lankan ocean currents (uo, vo) from Component 2
   - Real 2026 Sri Lankan wind gust (wind_gust_kmh) & wave height (swh_est_m) from Component 1
@@ -84,7 +86,8 @@ def main() -> None:
         sub["harbour_idx"] = rng.integers(0, len(harbours), size=n, dtype=np.int8)
         sub["distance_km"] = np.round(rng.uniform(b["min_trip_km"], b["max_trip_km"], size=n), 2).astype("float32")
         sub["heading_deg"] = np.round(rng.uniform(0.0, 360.0, size=n), 1).astype("float32")
-        sub["speed_factor"] = np.round(rng.uniform(0.85, 1.15, size=n), 3).astype("float32")
+        # 0.6-1.2 x service speed covers the slower BOBP trial speeds used for validation
+        sub["speed_factor"] = np.round(rng.uniform(0.60, 1.20, size=n), 3).astype("float32")
         sub["planned_speed_kmh"] = (sub["base_speed_kmh"] * sub["speed_factor"]).astype("float32")
 
         heading_rad = np.radians(sub["heading_deg"].to_numpy())
@@ -103,13 +106,17 @@ def main() -> None:
         trip_hours = sub["distance_km"].to_numpy() / eff_speed_kmh
         sub["trip_hours"] = trip_hours.astype("float32")
 
-        # Physics-constrained hydrodynamic + wind/wave drag multiplier
-        # Admiralty-inspired speed^2.2 load + wave/wind resistance
+        # Physics multiplier, calibrated on real data (calibrate_specs.py):
+        #   speed      : L/h ∝ (v / v_service)^k   (k fitted on BOBP sea trials / power curve)
+        #   wind+waves : calm_ratio × (1 + weather_scale × drag)  -> equals the BOBP "service
+        #                condition" burn at the median real 2026 sea state, calm water below it
+        #   current    : opposing current adds load, following current saves a little
         speed_ratio = sub["planned_speed_kmh"].to_numpy() / b["avg_speed_kmh"]
         wind_drag = 0.0045 * np.maximum(0.0, sub["wind_gust_kmh"].to_numpy() - 12.0)
         wave_drag = 0.085 * np.maximum(0.0, sub["swh_est_m"].to_numpy() - 0.5)
         cur_drag = 0.03 * np.maximum(0.0, head_current_kmh) - 0.015 * np.maximum(0.0, -head_current_kmh)
-        burn_multiplier = np.clip((speed_ratio ** 1.35) * (1.0 + wind_drag + wave_drag + cur_drag), 0.72, 2.35)
+        weather = b["calm_ratio"] * (1.0 + b["weather_scale"] * (wind_drag + wave_drag))
+        burn_multiplier = np.clip((speed_ratio ** b["speed_exponent"]) * weather * (1.0 + cur_drag), 0.12, 3.5)
 
         # Small realistic engine/sea noise (±2.5%)
         noise = rng.normal(1.0, 0.025, size=n)

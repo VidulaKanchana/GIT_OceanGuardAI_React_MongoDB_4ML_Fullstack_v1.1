@@ -3,44 +3,125 @@
     "code": "IMUL",
     "name": "Inboard Multi-Day Boat (Trawler)",
     "fuel_type": "Auto Diesel",
-    "avg_speed_kmh": 14.0,
-    "fuel_burn_l_per_hr": 12.0,
-    "fuel_burn_l_per_km": 0.86,
-    "estimated_price_lkr_per_l": 286,
+    "start_fuel": null,
+    "avg_speed_kmh": 13.0,
+    "fuel_burn_l_per_hr": 8.92,
+    "fuel_burn_l_per_km": 0.686,
+    "estimated_price_lkr_per_l": 397.0,
     "min_trip_km": 20,
-    "max_trip_km": 350
+    "max_trip_km": 350,
+    "speed_exponent": 3.32,
+    "calm_ratio": 0.73,
+    "weather_scale": 2.311,
+    "ops_l_per_hr": 3.12,
+    "sources": [
+      "CENSUS_2007",
+      "BOBP_WP27",
+      "IOTC_2023_SL"
+    ],
+    "derivation": [
+      "Census: most multi-day boats have 45-74 hp engines -> 59.5 hp",
+      "× 60% service load (BOBP ~3 of 5 hp/t) × 0.25 L/hp/h = 8.92 L/h",
+      "Displacement hull at 7.0 kn (13.0 km/h): same calm/service ratio as the 28 ft inboard (0.73)"
+    ],
+    "previous_uncited": {
+      "fuel_type": "Auto Diesel",
+      "avg_speed_kmh": 14.0,
+      "fuel_burn_l_per_hr": 12.0,
+      "fuel_burn_l_per_km": 0.86
+    }
   },
   {
     "code": "DAY-B",
     "name": "One-Day Boat / Day Boat",
     "fuel_type": "Auto Diesel",
-    "avg_speed_kmh": 16.0,
-    "fuel_burn_l_per_hr": 8.0,
-    "fuel_burn_l_per_km": 0.50,
-    "estimated_price_lkr_per_l": 286,
+    "start_fuel": null,
+    "avg_speed_kmh": 13.0,
+    "fuel_burn_l_per_hr": 7.21,
+    "fuel_burn_l_per_km": 0.555,
+    "estimated_price_lkr_per_l": 397.0,
     "min_trip_km": 10,
-    "max_trip_km": 140
+    "max_trip_km": 140,
+    "speed_exponent": 3.32,
+    "calm_ratio": 0.73,
+    "weather_scale": 2.311,
+    "ops_l_per_hr": 1.44,
+    "sources": [
+      "BOBP_WP27",
+      "NARA_2016_SUBSIDY"
+    ],
+    "derivation": [
+      "Power-speed curve: 5.5 hp/t at 7.0 kn (service) × 3.2 t × 0.25 L/hp/h",
+      "Measured: the standard 28 ft/30 hp boat burns 38-40 % more than the efficient designs -> × 1.64",
+      "Service burn = 7.21 L/h at 13.0 km/h; calm water = 5.27 L/h"
+    ],
+    "previous_uncited": {
+      "fuel_type": "Auto Diesel",
+      "avg_speed_kmh": 16.0,
+      "fuel_burn_l_per_hr": 8.0,
+      "fuel_burn_l_per_km": 0.5
+    }
   },
   {
     "code": "OFRP",
     "name": "Outboard Fiberglass Reinforced Plastic",
-    "fuel_type": "Petrol 92",
-    "avg_speed_kmh": 22.0,
-    "fuel_burn_l_per_hr": 10.0,
-    "fuel_burn_l_per_km": 0.45,
-    "estimated_price_lkr_per_l": 311,
+    "fuel_type": "Kerosene",
+    "start_fuel": "Petrol 92",
+    "avg_speed_kmh": 16.7,
+    "fuel_burn_l_per_hr": 8.21,
+    "fuel_burn_l_per_km": 0.492,
+    "estimated_price_lkr_per_l": 285.0,
     "min_trip_km": 5,
-    "max_trip_km": 55
+    "max_trip_km": 55,
+    "speed_exponent": 1.752,
+    "calm_ratio": 0.801,
+    "weather_scale": 1.553,
+    "ops_l_per_hr": 1.23,
+    "sources": [
+      "BOBP_WP27",
+      "ECONOMYNEXT_FUEL_TRACKING"
+    ],
+    "derivation": [
+      "Measured 18 ft FRP + 12 hp kerosene outboard: 0.73 L/n mile at 9.0 kn = 6.57 L/h (calm water, T3)",
+      "Wind/wave service addition: 1.98 hp/t × 1.5 t × 0.55 L/hp/h = 1.64 L/h",
+      "Service burn = 8.21 L/h at 16.7 km/h"
+    ],
+    "previous_uncited": {
+      "fuel_type": "Petrol 92",
+      "avg_speed_kmh": 22.0,
+      "fuel_burn_l_per_hr": 10.0,
+      "fuel_burn_l_per_km": 0.45
+    }
   },
   {
     "code": "MTRB",
     "name": "Mechanized Traditional / Motorized Boat",
-    "fuel_type": "Petrol 92",
-    "avg_speed_kmh": 12.0,
-    "fuel_burn_l_per_hr": 4.0,
-    "fuel_burn_l_per_km": 0.33,
-    "estimated_price_lkr_per_l": 311,
+    "fuel_type": "Kerosene",
+    "start_fuel": "Petrol 92",
+    "avg_speed_kmh": 11.1,
+    "fuel_burn_l_per_hr": 2.77,
+    "fuel_burn_l_per_km": 0.25,
+    "estimated_price_lkr_per_l": 285.0,
     "min_trip_km": 3,
-    "max_trip_km": 25
+    "max_trip_km": 25,
+    "speed_exponent": 1.752,
+    "calm_ratio": 0.844,
+    "weather_scale": 1.155,
+    "ops_l_per_hr": 0.28,
+    "sources": [
+      "BOBP_WP27",
+      "ECONOMYNEXT_FUEL_TRACKING"
+    ],
+    "derivation": [
+      "Measured SRL-17 outrigger canoe + 7 hp kerosene outboard: 0.39 L/n mile at 6.0 kn = 2.34 L/h (calm, T4)",
+      "Wind/wave service addition: 1.23 hp/t × 0.64 t × 0.55 L/hp/h = 0.43 L/h",
+      "Service burn = 2.77 L/h at 11.1 km/h"
+    ],
+    "previous_uncited": {
+      "fuel_type": "Petrol 92",
+      "avg_speed_kmh": 12.0,
+      "fuel_burn_l_per_hr": 4.0,
+      "fuel_burn_l_per_km": 0.33
+    }
   }
 ]

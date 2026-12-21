@@ -1,29 +1,219 @@
 {
   "component": "Component 4 - Journey Fuel Consumption Estimation (Shan)",
-  "best_model": "LightGBM",
+  "version": 3,
+  "best_model": "LightGBM_monotone",
+  "target": "fuel litres per km (x distance)",
+  "features": [
+    "boat_code_id",
+    "base_speed_kmh",
+    "base_burn_l_per_hr",
+    "planned_speed_kmh",
+    "head_current_kmh",
+    "current_speed_ms",
+    "wind_gust_kmh",
+    "swh_est_m"
+  ],
+  "monotone_constraints": {
+    "planned_speed_kmh": 1,
+    "head_current_kmh": 1,
+    "wind_gust_kmh": 1,
+    "swh_est_m": 1
+  },
   "split_date": "2026-10-05",
   "train_rows": 38220,
   "test_rows": 9780,
   "metrics": {
+    "SpecBaseline": {
+      "mae_liters": 15.409,
+      "rmse_liters": 30.469,
+      "r2": 0.6917,
+      "mape_pct": 44.35
+    },
+    "LightGBM_v1_total_litres": {
+      "mae_liters": 1.334,
+      "rmse_liters": 2.915,
+      "r2": 0.9972,
+      "mape_pct": 4.63
+    },
     "Ridge": {
-      "mae_liters": 8.51,
-      "rmse_liters": 12.27,
-      "r2": 0.9793
+      "mae_liters": 6.389,
+      "rmse_liters": 12.463,
+      "r2": 0.9484,
+      "mape_pct": 22.68
     },
     "RandomForest": {
-      "mae_liters": 2.06,
-      "rmse_liters": 4.83,
-      "r2": 0.9968
+      "mae_liters": 1.288,
+      "rmse_liters": 3.271,
+      "r2": 0.9964,
+      "mape_pct": 3.15
     },
-    "XGBoost": {
-      "mae_liters": 1.78,
-      "rmse_liters": 3.97,
-      "r2": 0.9978
+    "XGBoost_monotone": {
+      "mae_liters": 1.188,
+      "rmse_liters": 2.543,
+      "r2": 0.9979,
+      "mape_pct": 4.45
     },
-    "LightGBM": {
-      "mae_liters": 1.77,
-      "rmse_liters": 3.82,
-      "r2": 0.998
+    "LightGBM_monotone": {
+      "mae_liters": 1.039,
+      "rmse_liters": 2.309,
+      "r2": 0.9982,
+      "mape_pct": 3.02
     }
-  }
+  },
+  "per_boat": {
+    "IMUL": {
+      "test_trips": 2445,
+      "mean_liters": 101.29,
+      "v2": {
+        "mae_liters": 2.776,
+        "rmse_liters": 4.34,
+        "r2": 0.9966,
+        "mape_pct": 3.02
+      },
+      "v1": {
+        "mae_liters": 3.561,
+        "rmse_liters": 5.487,
+        "r2": 0.9946,
+        "mape_pct": 4.35
+      },
+      "spec_baseline": {
+        "mae_liters": 43.502,
+        "rmse_liters": 57.508,
+        "r2": 0.405,
+        "mape_pct": 67.36
+      }
+    },
+    "DAY-B": {
+      "test_trips": 2445,
+      "mean_liters": 33.64,
+      "v2": {
+        "mae_liters": 0.928,
+        "rmse_liters": 1.48,
+        "r2": 0.9962,
+        "mape_pct": 3.04
+      },
+      "v1": {
+        "mae_liters": 1.174,
+        "rmse_liters": 1.841,
+        "r2": 0.9942,
+        "mape_pct": 4.5
+      },
+      "spec_baseline": {
+        "mae_liters": 15.122,
+        "rmse_liters": 19.864,
+        "r2": 0.3209,
+        "mape_pct": 68.25
+      }
+    },
+    "OFRP": {
+      "test_trips": 2445,
+      "mean_liters": 13.19,
+      "v2": {
+        "mae_liters": 0.341,
+        "rmse_liters": 0.531,
+        "r2": 0.9945,
+        "mape_pct": 2.58
+      },
+      "v1": {
+        "mae_liters": 0.454,
+        "rmse_liters": 0.661,
+        "r2": 0.9915,
+        "mape_pct": 4.0
+      },
+      "spec_baseline": {
+        "mae_liters": 2.428,
+        "rmse_liters": 3.325,
+        "r2": 0.7858,
+        "mape_pct": 20.95
+      }
+    },
+    "MTRB": {
+      "test_trips": 2445,
+      "mean_liters": 3.19,
+      "v2": {
+        "mae_liters": 0.109,
+        "rmse_liters": 0.169,
+        "r2": 0.9888,
+        "mape_pct": 3.45
+      },
+      "v1": {
+        "mae_liters": 0.145,
+        "rmse_liters": 0.243,
+        "r2": 0.977,
+        "mape_pct": 5.68
+      },
+      "spec_baseline": {
+        "mae_liters": 0.585,
+        "rmse_liters": 0.787,
+        "r2": 0.7593,
+        "mape_pct": 20.86
+      }
+    }
+  },
+  "interval_p10_p90_coverage_pct": 76.8,
+  "interval_bands": {
+    "IMUL": {
+      "p10": 0.9565,
+      "p90": 1.0435
+    },
+    "DAY-B": {
+      "p10": 0.9585,
+      "p90": 1.0411
+    },
+    "OFRP": {
+      "p10": 0.9604,
+      "p90": 1.0409
+    },
+    "MTRB": {
+      "p10": 0.9508,
+      "p90": 1.0462
+    }
+  },
+  "monotonic_violation_pct": {
+    "v2": {
+      "wind_gust_kmh": 0.0,
+      "swh_est_m": 0.0,
+      "head_current_kmh": 0.0
+    },
+    "v1": {
+      "wind_gust_kmh": 0.4,
+      "swh_est_m": 0.85,
+      "head_current_kmh": 0.05
+    }
+  },
+  "feature_importance": [
+    {
+      "feature": "current_speed_ms",
+      "pct": 45.1
+    },
+    {
+      "feature": "boat_code_id",
+      "pct": 14.7
+    },
+    {
+      "feature": "planned_speed_kmh",
+      "pct": 11.7
+    },
+    {
+      "feature": "head_current_kmh",
+      "pct": 8.8
+    },
+    {
+      "feature": "swh_est_m",
+      "pct": 7.5
+    },
+    {
+      "feature": "wind_gust_kmh",
+      "pct": 6.8
+    },
+    {
+      "feature": "base_burn_l_per_hr",
+      "pct": 2.7
+    },
+    {
+      "feature": "base_speed_kmh",
+      "pct": 2.6
+    }
+  ],
+  "note": "Target comes from the physics-constrained trip simulator, calibrated on real published data (BOBP sea trials, boat census, ERA5 sea states). These scores show how well the model learns that calibrated physics; see real_validation.json for the check against independent real field figures."
 }
