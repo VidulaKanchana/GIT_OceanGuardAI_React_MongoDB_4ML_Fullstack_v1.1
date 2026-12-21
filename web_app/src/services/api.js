@@ -64,7 +64,12 @@ export function getCachedC1() {
 }
 
 export async function fetchFishingZones(payload) {
-  const res = await api.post("/c2/zones", payload);
+  const res = await api.post("/c2/zones", payload, { timeout: 65000 });
+  return res.data;
+}
+
+export async function fetchPfzField(forceRefresh = false) {
+  const res = await api.get("/c2/field", { params: forceRefresh ? { refresh: 1 } : {}, timeout: 65000 });
   return res.data;
 }
 

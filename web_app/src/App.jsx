@@ -12,6 +12,7 @@ import {
   fetchC1Meta,
   fetchFishingZones,
   fetchMe,
+  fetchPfzField,
   fetchSafetyHistory,
   fetchSeaField,
   fetchTodayPrices,
@@ -420,6 +421,7 @@ export default function App() {
               lang={lang}
               t={t}
               fetchFishingZones={fetchFishingZones}
+              fetchPfzField={fetchPfzField}
               sidebarOpen={drawerOpen}
               onSidebarClose={closeDrawer}
             />
