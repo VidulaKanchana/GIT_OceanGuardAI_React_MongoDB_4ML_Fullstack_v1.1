@@ -275,7 +275,7 @@ app.get("/api/c3/prices", authRequired, async (req, res) => {
     const harbourName = req.query.harbourName || user?.homeHarbour || "";
     const r = await axios.get(`${ML_SERVICE_URL}/prices/c3`, {
       params: { harbour_name: harbourName },
-      timeout: 8000,
+      timeout: 90000,
     });
     res.json(r.data);
   } catch (err) {
@@ -298,7 +298,8 @@ app.post("/api/c3/market", authRequired, async (req, res) => {
       harbour_name: req.body.harbourName || user.homeHarbour,
     };
 
-    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c3`, payload, { timeout: 10000 });
+    // First call after a restart may need to download the HARTI weekly bulletins
+    const mlRes = await axios.post(`${ML_SERVICE_URL}/predict/c3`, payload, { timeout: 90000 });
     res.json(mlRes.data);
   } catch (err) {
     console.error("C3 market error:", err.response?.data || err.message);

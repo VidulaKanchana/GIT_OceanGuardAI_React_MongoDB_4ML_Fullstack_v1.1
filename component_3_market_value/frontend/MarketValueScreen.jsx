@@ -18,6 +18,7 @@ import {
   Truck,
   X,
 } from "lucide-react";
+import { FreshnessTab, PriceTrendTab, SourceTag } from "./MarketInsights";
 
 /**
  * Component 3 — Perishability-Aware Fish Market Value Forecasting (Navod)
@@ -66,9 +67,70 @@ function gradeMeta(grade, lang) {
   }
 }
 
+// Freely licensed photos (Wikimedia Commons), served from web_app/public/markets
+export const MARKET_PHOTOS = {
+  MKT_GAL: { src: "/markets/galle.jpg", credit: "Dudva · CC0 · Wikimedia Commons" },
+  MKT_NEG: { src: "/markets/negombo.jpg", credit: "Peter van der Sluijs · CC BY-SA 3.0 · Wikimedia Commons" },
+  MKT_PEL: {
+    src: "/markets/colombo.jpg",
+    credit: "McKay Savage · CC BY 2.0 · Wikimedia Commons",
+    note: { si: "කොළඹ වරාය මාළු වෙළඳපොළ ප්‍රදේශය", en: "Colombo harbour fish market area" },
+  },
+  MKT_BER: { src: "/markets/sample.jpg", credit: "Dudva · CC0 · Wikimedia Commons", note: { si: "නියැදි ඡායාරූපයකි", en: "Sample photo" } },
+  MKT_TRI: { src: "/markets/sample.jpg", credit: "Dudva · CC0 · Wikimedia Commons", note: { si: "නියැදි ඡායාරූපයකි", en: "Sample photo" } },
+};
+
+// Curved path between two points, so routes read as journeys rather than straight lines
+function arcPoints(a, b, bend = 0.22, n = 48) {
+  const [lat1, lon1] = a;
+  const [lat2, lon2] = b;
+  const mx = (lat1 + lat2) / 2;
+  const my = (lon1 + lon2) / 2;
+  const dx = lat2 - lat1;
+  const dy = lon2 - lon1;
+  const cx = mx - dy * bend;
+  const cy = my + dx * bend;
+  const pts = [];
+  for (let i = 0; i <= n; i += 1) {
+    const t = i / n;
+    pts.push([(1 - t) * (1 - t) * lat1 + 2 * (1 - t) * t * cx + t * t * lat2, (1 - t) * (1 - t) * lon1 + 2 * (1 - t) * t * cy + t * t * lon2]);
+  }
+  return pts;
+}
+
+function pulseIcon(color, size = 16, ring = true) {
+  return L.divIcon({
+    className: "c3-pulse-pin",
+    html: `${ring ? `<span class="c3-pulse-ring" style="border-color:${color}"></span>` : ""}<span class="c3-pulse-dot" style="background:${color};width:${size}px;height:${size}px"></span>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+}
+
+// Round badge with an emoji (fish at the market, fisher at the harbour) and a pulse ring
+function emojiPin(emoji, color, badge = "") {
+  return L.divIcon({
+    className: "c3-emoji-pin",
+    html: `<span class="c3-pulse-ring" style="border-color:${color}"></span><span class="c3-emoji-face" style="border-color:${color}">${emoji}${badge ? `<i>${badge}</i>` : ""}</span>`,
+    iconSize: [38, 38],
+    iconAnchor: [19, 19],
+  });
+}
+
+function kmBetween(a, b) {
+  const R = 6371;
+  const toR = (d) => (d * Math.PI) / 180;
+  const dLat = toR(b[0] - a[0]);
+  const dLon = toR(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toR(a[0])) * Math.cos(toR(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h)) * 1.25;
+}
+
 function PureMarketsMap({ pricesData, lang }) {
+  const si = lang === "si";
   const ref = useRef(null);
   const mapRef = useRef(null);
+  const [species, setSpecies] = useState("Kelawalla");
 
   useEffect(() => {
     if (!ref.current || mapRef.current) return;
@@ -77,6 +139,7 @@ function PureMarketsMap({ pricesData, lang }) {
       attribution: "&copy; OpenStreetMap",
       maxZoom: 15,
       minZoom: 6,
+      className: "og-dark-tiles",
     }).addTo(map);
     mapRef.current = map;
     return () => {
@@ -85,64 +148,123 @@ function PureMarketsMap({ pricesData, lang }) {
     };
   }, []);
 
+  const row = (pricesData?.rows || []).find((r) => r.species === species);
+  const prices = row?.prices || {};
+  const vals = Object.values(prices);
+  const top = vals.length ? Math.max(...vals) : null;
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !pricesData) return;
 
     const group = L.layerGroup().addTo(map);
     const bounds = [];
-
-    if (pricesData.origin_coords) {
-      const { lat, lon } = pricesData.origin_coords;
-      bounds.push([lat, lon]);
-      L.circleMarker([lat, lon], {
-        radius: 9,
-        fillColor: "#0b4f8c",
-        color: "#ffffff",
-        weight: 3,
-        fillOpacity: 1,
-      })
-        .bindPopup(`<strong>${pricesData.origin_harbour}</strong><br/>Home Harbour`)
-        .addTo(group);
-    }
+    const origin = pricesData.origin_coords ? [pricesData.origin_coords.lat, pricesData.origin_coords.lon] : null;
 
     (pricesData.markets || []).forEach((m) => {
-      bounds.push([m.lat, m.lon]);
-      L.circleMarker([m.lat, m.lon], {
-        radius: 9,
-        fillColor: "#0ea5a4",
-        color: "#ffffff",
-        weight: 2.5,
-        fillOpacity: 0.95,
+      const pos = [m.lat, m.lon];
+      bounds.push(pos);
+      const price = prices[m.market_id];
+      const isTop = price != null && price === top;
+      const live = row?.sources?.[m.market_id] === "live";
+      const photo = MARKET_PHOTOS[m.market_id];
+      if (origin) {
+        const km = kmBetween(origin, pos);
+        L.polyline(arcPoints(origin, pos), {
+          color: isTop ? "#fbbf24" : "#7dd3fc",
+          weight: isTop ? 3.5 : 2,
+          opacity: isTop ? 0.95 : 0.6,
+          dashArray: "8 10",
+          className: "c3-route-flow",
+        }).addTo(group);
+        if (isTop) {
+          const mid = arcPoints(origin, pos)[24];
+          L.marker(mid, {
+            interactive: false,
+            icon: L.divIcon({ className: "c3-km-pill", html: `<div>${Math.round(km)} km</div>`, iconSize: [60, 22], iconAnchor: [30, 11] }),
+          }).addTo(group);
+        }
+      }
+      L.marker(pos, {
+        zIndexOffset: isTop ? 800 : 400,
+        icon: L.divIcon({
+          className: "c3-mkt-pin",
+          html: `<div class="c3-mkt-card${isTop ? " top" : ""}">
+              <span class="c3-mkt-photo" style="background-image:url(${photo?.src || ""})"></span>
+              <span class="c3-mkt-text"><b>${isTop ? "👑 " : ""}${shortMarketName(m.market_name)}</b>
+              <em>${price != null ? `Rs ${Math.round(price).toLocaleString()}` : "—"}${live ? ' <i class="c3-cell-dot live"></i>' : ""}</em></span>
+            </div>${isTop ? '<span class="c3-pulse-ring gold"></span>' : ""}`,
+          iconSize: [150, 46],
+          iconAnchor: [23, 23],
+        }),
       })
         .bindPopup(
-          `<strong>${m.market_name}</strong><br/>${m.district}<br/>` +
-            `<a href="https://www.google.com/maps?q=${m.lat},${m.lon}" target="_blank" rel="noreferrer">${
-              lang === "si" ? "Google Maps හි බලන්න" : "Open in Google Maps"
-            }</a>`
+          `<div class="c3-popup">
+            ${photo ? `<img src="${photo.src}" alt="" />` : ""}
+            <b>${m.market_name}</b><br/>${m.district}<br/>
+            ${species}: <b>${price != null ? `Rs ${Math.round(price).toLocaleString()}/kg` : "—"}</b> ${live ? (si ? "(සජීවී · HARTI)" : "(live · HARTI)") : si ? "(2023–24)" : "(2023–24)"}<br/>
+            <a href="https://www.google.com/maps/dir/?api=1${origin ? `&origin=${origin[0]},${origin[1]}` : ""}&destination=${m.lat},${m.lon}" target="_blank" rel="noreferrer">${
+              si ? "Google Maps මාර්ගය" : "Directions in Google Maps"
+            }</a>
+            ${photo ? `<div class="c3-credit">📷 ${photo.credit}</div>` : ""}
+          </div>`,
+          { maxWidth: 260 }
         )
         .addTo(group);
     });
 
-    if (bounds.length > 1) {
-      map.fitBounds(bounds, { padding: [44, 44], maxZoom: 10 });
+    if (origin) {
+      bounds.push(origin);
+      L.marker(origin, { icon: pulseIcon("#38bdf8", 16), zIndexOffset: 900 })
+        .bindTooltip(`⚓ ${pricesData.origin_harbour.replace(" Fisheries Harbour", "")}`, { direction: "top", permanent: true, className: "c3-harbour-tip" })
+        .addTo(group);
     }
+
+    if (bounds.length > 1) map.fitBounds(bounds, { padding: [60, 60], maxZoom: 10 });
     return () => group.remove();
-  }, [pricesData, lang]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pricesData, lang, species]);
 
   return (
     <div className="card" style={{ padding: 12 }}>
-      <div
-        ref={ref}
-        style={{
-          width: "100%",
-          height: "68vh",
-          minHeight: 420,
-          borderRadius: 16,
-          overflow: "hidden",
-          border: "1px solid #d8e3ee",
-        }}
-      />
+      <div className="c3-map-head">
+        <div>
+          <h2 className="c3-card-title" style={{ fontSize: 17 }}>
+            {si ? "වෙළඳපොළ සිතියම" : "Markets Map"}
+          </h2>
+          <div className="c3-card-sub" style={{ marginBottom: 0 }}>
+            {si ? "ඔබේ වරායේ සිට වෙළඳපොළවල් 5ට · 👑 = තෝරාගත් මාළුවට ඉහළම මිල" : "From your harbour to 5 markets · 👑 = highest price for the chosen fish"}
+          </div>
+        </div>
+        <select className="c3-species-select" value={species} onChange={(e) => setSpecies(e.target.value)} aria-label={si ? "මාළු වර්ගය" : "Fish"}>
+          {(pricesData?.rows || []).map((r) => (
+            <option key={r.species} value={r.species}>
+              {r.species}
+              {r.is_live ? " ●" : ""}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="c3-map-wrap">
+        <div ref={ref} className="c3-markets-map" />
+        {top != null && (
+          <div className="c3-map-rank">
+            {(pricesData?.markets || [])
+              .filter((m) => prices[m.market_id] != null)
+              .sort((a, b) => prices[b.market_id] - prices[a.market_id])
+              .map((m, i) => (
+                <div key={m.market_id} className="c3-map-rank-row">
+                  <span>{i + 1}</span>
+                  <b>{shortMarketName(m.market_name)}</b>
+                  <div className="c3-map-rank-bar">
+                    <i style={{ width: `${(prices[m.market_id] / top) * 100}%`, background: i === 0 ? "#fbbf24" : "#38bdf8" }} />
+                  </div>
+                  <em>Rs {Math.round(prices[m.market_id]).toLocaleString()}</em>
+                </div>
+              ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -156,7 +278,12 @@ export default function MarketValueScreen({
   sidebarOpen = false,
   onSidebarClose,
 }) {
-  const [subTab, setSubTab] = useState("best"); // best | map | prices
+  const [subTab, setSubTab] = useState("best"); // best | fresh | trend | map | prices
+  const si = lang === "si";
+  const openDetails = () => {
+    if (!["best", "fresh", "trend"].includes(subTab)) setSubTab("best");
+    setShowModal(true);
+  };
   const [showModal, setShowModal] = useState(true);
   const [species, setSpecies] = useState("Kelawalla");
   const [catchWeightKg, setCatchWeightKg] = useState(120);
@@ -300,15 +427,20 @@ export default function MarketValueScreen({
       .bindPopup(`<strong>${result.origin_harbour}</strong><br/>Start Harbour`)
       .addTo(group);
 
-    L.polyline([origin, dest], { color: "#0b4f8c", weight: 5, opacity: 0.3 }).addTo(group);
-    L.polyline([origin, dest], {
-      color: activeMkt.net_profit_lkr < 0 ? "#dc2626" : "#0ea5a4",
+    const arc = arcPoints(origin, dest);
+    const routeCol = activeMkt.net_profit_lkr < 0 ? "#dc2626" : "#0ea5a4";
+    L.polyline(arc, { color: routeCol, weight: 7, opacity: 0.18 }).addTo(group);
+    L.polyline(arc, {
+      color: routeCol,
       weight: 3.5,
-      dashArray: "10 8",
+      dashArray: "10 9",
       opacity: 0.95,
+      className: "c3-route-flow",
     }).addTo(group);
+    L.marker(dest, { icon: emojiPin("🐟", routeCol), interactive: false, zIndexOffset: 800 }).addTo(group);
+    L.marker(origin, { icon: emojiPin("🧑‍🦱", "#0b4f8c", "🎣"), interactive: false, zIndexOffset: 800 }).addTo(group);
 
-    const mid = [(origin[0] + dest[0]) / 2, (origin[1] + dest[1]) / 2];
+    const mid = arc[Math.floor(arc.length / 2)];
     L.marker(mid, {
       icon: L.divIcon({
         className: "mkt-route-pill",
@@ -360,6 +492,28 @@ export default function MarketValueScreen({
           </button>
           <button
             type="button"
+            className={`c3-tab-btn ${subTab === "fresh" ? "active" : ""}`}
+            onClick={() => {
+              setSubTab("fresh");
+              onSidebarClose?.();
+            }}
+          >
+            <Snowflake size={17} />
+            <span>{lang === "si" ? "නැවුම් බව" : "Freshness"}</span>
+          </button>
+          <button
+            type="button"
+            className={`c3-tab-btn ${subTab === "trend" ? "active" : ""}`}
+            onClick={() => {
+              setSubTab("trend");
+              onSidebarClose?.();
+            }}
+          >
+            <TrendingUp size={17} />
+            <span>{lang === "si" ? "මිල ප්‍රවණතාව" : "Price Trend"}</span>
+          </button>
+          <button
+            type="button"
             className={`c3-tab-btn ${subTab === "map" ? "active" : ""}`}
             onClick={() => {
               setSubTab("map");
@@ -380,6 +534,9 @@ export default function MarketValueScreen({
             <Tag size={17} />
             <span>{lang === "si" ? "අද මිල ගණන්" : "Today's Prices"}</span>
           </button>
+          <div className="og-ai-note">
+            {(lang === "si") ? "AI මගින් වැරදි සිදුවිය හැක. වැදගත් තොරතුරු දෙවරක් පරීක්ෂා කරන්න." : "AI can make mistakes. Double-check important information."}
+          </div>
         </aside>
 
         {/* Main Content Panel */}
@@ -474,43 +631,47 @@ export default function MarketValueScreen({
                           : "linear-gradient(135deg, #0b4f8c 0%, #0ea5a4 100%)";
                         const absVal = Math.abs(Number(activeMkt.net_profit_lkr)).toLocaleString();
                         return (
+                          <>
                           <motion.div
                             key={`${activeMkt.market_id}-${activeMkt.net_profit_lkr}`}
+                            className="c3-mkt-merged"
                             initial={{ scale: 0.97, opacity: 0.9 }}
                             animate={{ scale: 1, opacity: 1 }}
-                            style={{
-                              background: bgGrad,
-                              color: "#fff",
-                              borderRadius: 20,
-                              padding: "16px 18px",
-                              boxShadow: "0 12px 26px rgba(11, 79, 140, 0.22)",
-                            }}
                           >
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, opacity: 0.92 }}>
-                                <Award size={15} />
-                                {isSpoiled
-                                  ? lang === "si" ? "නරක් වී ඇත — විකුණන්න එපා" : "Spoiled — Do Not Sell"
-                                  : isLoss
-                                  ? lang === "si" ? "පාඩුදායකයි" : "Net Loss Warning"
-                                  : isBest
-                                  ? t.mktBestMarket
-                                  : lang === "si" ? "තෝරාගත් වෙළඳපොළ" : "Selected Market"}
-                              </span>
-                              <span style={{ fontSize: 11.5, fontWeight: 700, background: "rgba(255,255,255,0.2)", padding: "3px 9px", borderRadius: 99 }}>
-                                {activeMkt.distance_km} km
-                              </span>
-                            </div>
-                            <div style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>{activeMkt.market_name}</div>
-                            <div style={{ fontSize: 28, fontWeight: 800, marginTop: 4 }}>
-                              {isLoss ? `− Rs ${absVal}` : `Rs ${absVal}`}
-                            </div>
-                            <div style={{ fontSize: 12, opacity: 0.92 }}>
-                              {isLoss
-                                ? lang === "si" ? "ඇස්තමේන්තුගත පාඩුව" : "Estimated Loss"
-                                : lang === "si" ? "අතට ලැබෙන ශුද්ධ ලාභය" : "Take-Home Net Profit"}
+                            {MARKET_PHOTOS[activeMkt.market_id] && (
+                              <div className="c3-mkt-merged-photo">
+                                <img src={MARKET_PHOTOS[activeMkt.market_id].src} alt={activeMkt.market_name} />
+                                <div className="c3-mkt-merged-credit">📷 {MARKET_PHOTOS[activeMkt.market_id].credit}</div>
+                              </div>
+                            )}
+                            <div className="c3-mkt-merged-body" style={{ background: bgGrad }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                <span className="c3-mkt-merged-kicker">
+                                  <Award size={15} />
+                                  {isSpoiled
+                                    ? lang === "si" ? "නරක් වී ඇත — විකුණන්න එපා" : "Spoiled — Do Not Sell"
+                                    : isLoss
+                                    ? lang === "si" ? "පාඩුදායකයි" : "Net Loss Warning"
+                                    : isBest
+                                    ? t.mktBestMarket
+                                    : lang === "si" ? "තෝරාගත් වෙළඳපොළ" : "Selected Market"}
+                                </span>
+                                <span className="c3-mkt-merged-km">{activeMkt.distance_km} km</span>
+                              </div>
+                              <div className="c3-mkt-merged-name">{activeMkt.market_name}</div>
+                              <div className="c3-mkt-merged-district">
+                                {activeMkt.district}
+                                {MARKET_PHOTOS[activeMkt.market_id]?.note ? ` · ${MARKET_PHOTOS[activeMkt.market_id].note[lang === "si" ? "si" : "en"]}` : ""}
+                              </div>
+                              <div className="c3-mkt-merged-value">{isLoss ? `− Rs ${absVal}` : `Rs ${absVal}`}</div>
+                              <div className="c3-mkt-merged-label">
+                                {isLoss
+                                  ? lang === "si" ? "ඇස්තමේන්තුගත පාඩුව" : "Estimated Loss"
+                                  : lang === "si" ? "අතට ලැබෙන ශුද්ධ ලාභය" : "Take-Home Net Profit"}
+                              </div>
                             </div>
                           </motion.div>
+                          </>
                         );
                       })()}
 
@@ -522,6 +683,17 @@ export default function MarketValueScreen({
                           <div style={{ display: "flex", justifyContent: "space-between", color: "#334155" }}>
                             <span>{lang === "si" ? "තොග මිල (1 kg)" : "Wholesale Price (1 kg)"}</span>
                             <b>Rs {Number(activeMkt.predicted_price_lkr_per_kg).toLocaleString()}</b>
+                          </div>
+                          <div style={{ marginTop: -2 }}>
+                            {activeMkt.live_price ? (
+                              <SourceTag kind="live" si={si}>
+                                HARTI {activeMkt.live_price.location} · {activeMkt.live_price.week}
+                              </SourceTag>
+                            ) : (
+                              <SourceTag kind="history" si={si}>
+                                {si ? "2023–24 එම මාසයේ මිල" : "same month, 2023–24"}
+                              </SourceTag>
+                            )}
                           </div>
                           <div style={{ display: "flex", justifyContent: "space-between", color: "#334155" }}>
                             <span>{lang === "si" ? "ගුණාත්මක ගුණකය" : "Quality Factor"}</span>
@@ -626,7 +798,8 @@ export default function MarketValueScreen({
                               {isLoss ? `− Rs ${absVal}` : `Rs ${absVal}`}
                             </div>
                             <div style={{ fontSize: 11, color: "#52637a", marginTop: 3 }}>
-                              <Truck size={11} style={{ verticalAlign: "-1px" }} /> {m.distance_km} km · Rs {m.predicted_price_lkr_per_kg}/kg
+                              <Truck size={11} style={{ verticalAlign: "-1px" }} /> {m.distance_km} km · Rs {m.predicted_price_lkr_per_kg}/kg{" "}
+                              <i className={`c3-cell-dot ${m.price_source === "live" ? "live" : ""}`} title={m.price_source === "live" ? "HARTI" : "2023–24"} />
                             </div>
                           </button>
                         );
@@ -637,6 +810,24 @@ export default function MarketValueScreen({
               )}
             </>
           )}
+
+          {(subTab === "fresh" || subTab === "trend") && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+              <div>
+                <div style={{ fontSize: 12, color: "#52637a", fontWeight: 600 }}>
+                  {species} · {catchWeightKg} kg · {hoursSinceLanding}h
+                </div>
+                <h2 style={{ fontSize: 20, fontWeight: 800, color: "#071e35" }}>
+                  {subTab === "fresh" ? (si ? "මාළු කොපමණ කාලයක් නැවුම්ද?" : "How Long Will It Stay Fresh?") : si ? "අද විකුණන්නද, රැඳී සිටින්නද?" : "Sell Today Or Wait?"}
+                </h2>
+              </div>
+              <button className="btn-secondary" onClick={openDetails}>
+                <Edit3 size={14} /> {si ? "විස්තර වෙනස් කරන්න" : "Edit details"}
+              </button>
+            </div>
+          )}
+          {subTab === "fresh" && <FreshnessTab result={result} lang={lang} onEdit={openDetails} />}
+          {subTab === "trend" && <PriceTrendTab result={result} lang={lang} onEdit={openDetails} />}
 
           {/* TAB 2: PURE MARKETS MAP VIEW */}
           {subTab === "map" && <PureMarketsMap pricesData={pricesData} lang={lang} />}
@@ -652,6 +843,13 @@ export default function MarketValueScreen({
                   <p style={{ fontSize: 12, color: "#52637a", marginTop: 2 }}>
                     {lang === "si" ? "මාළු වර්ග 12 × වෙළඳපොළවල් 5" : "12 Sri Lankan species × 5 major markets"}
                   </p>
+                  {pricesData?.data_source?.latest_week && (
+                    <div style={{ marginTop: 6 }}>
+                      <SourceTag kind="live" si={si}>
+                        HARTI {si ? "සතිපතා තොග මිල" : "weekly wholesale"} · {pricesData.data_source.latest_week} · {pricesData.live_cells}/{pricesData.total_cells}
+                      </SourceTag>
+                    </div>
+                  )}
                 </div>
                 <div style={{ position: "relative", minWidth: 200 }}>
                   <Search size={15} color="#52637a" style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)" }} />
@@ -688,6 +886,8 @@ export default function MarketValueScreen({
                           {(pricesData?.markets || []).map((m) => {
                             const val = row.prices[m.market_id];
                             const isMax = val === row.max_price;
+                            const isLive = row.sources?.[m.market_id] === "live";
+                            const rng = row.live_ranges?.[m.market_id];
                             return (
                               <td
                                 key={m.market_id}
@@ -698,7 +898,10 @@ export default function MarketValueScreen({
                                   whiteSpace: "nowrap",
                                 }}
                               >
-                                {val ? `Rs ${val.toLocaleString()}` : "—"}
+                                <span title={rng ? `HARTI ${rng[2]}: Rs ${rng[0]}–${rng[1]}` : si ? "2023–24 දත්ත" : "2023–24 data"}>
+                                  <i className={`c3-cell-dot ${isLive ? "live" : ""}`} />
+                                  {val ? `Rs ${val.toLocaleString()}` : "—"}
+                                </span>
                               </td>
                             );
                           })}
@@ -709,6 +912,10 @@ export default function MarketValueScreen({
                       ))}
                     </tbody>
                   </table>
+                  <div className="c3-price-legend">
+                    <span><i className="c3-cell-dot live" /> {si ? "සජීවී: HARTI සතිපතා තොග මිල (ළඟම වෙළඳපොළ)" : "Live: HARTI weekly wholesale price (nearest market)"}</span>
+                    <span><i className="c3-cell-dot" /> {si ? "HARTI වාර්තා නොකරන මාළු: 2023–24 එම මාසයේ මිල" : "Fish HARTI does not report: same month, 2023–24"}</span>
+                  </div>
                 </div>
               )}
             </div>
@@ -718,7 +925,7 @@ export default function MarketValueScreen({
 
       {/* Catch Details Input Popup Modal */}
       <AnimatePresence>
-        {showModal && subTab === "best" && (
+        {showModal && ["best", "fresh", "trend"].includes(subTab) && (
           <div className="modal-overlay" onClick={() => result && setShowModal(false)}>
             <motion.form
               onSubmit={calculate}
