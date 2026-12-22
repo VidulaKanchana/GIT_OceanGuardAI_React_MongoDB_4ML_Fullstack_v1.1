@@ -67,15 +67,24 @@ function FishBox({ freshness, grade, storageMode, si }) {
   return (
     <div className="c3-fishbox" aria-hidden="true">
       {hot && <Sun className="c3-fishbox-sun" size={34} color="#f59e0b" />}
-      <div className="c3-fishbox-tub">
-        <svg className="c3-fishbox-fish" viewBox="0 0 120 50">
-          <path d="M92 25 L118 8 L112 25 L118 42 Z" fill={body} />
+      {/* One lap = sleep → wake → swim a round → turn → sleep facing the other way; slower when less fresh */}
+      <div className="c3-fishbox-tub" style={{ "--lap": `${freshness >= 70 ? 24 : freshness >= 35 ? 32 : 40}s` }}>
+        <svg className={`c3-fishbox-fish ${freshness >= 70 ? "healthy" : freshness >= 35 ? "tired" : "sick"}`} viewBox="0 0 120 50">
+          <path className="c3-fish-tail" d="M92 25 L118 8 L112 25 L118 42 Z" fill={body} />
           <ellipse cx="52" cy="25" rx="44" ry="17" fill={body} />
           <path d="M40 10 Q52 -2 66 10" fill={body} />
           <circle cx="20" cy="21" r="4" fill={f > 0.5 ? "#0f172a" : "#64748b"} />
           <circle cx="19" cy="20" r="1.4" fill="#fff" opacity={f} />
+          {/* Sleepy eyelid: mostly closed, slowly half-opens, then drifts shut again */}
+          <ellipse className="c3-eyelid" cx="20" cy="21" rx="5.2" ry="5.2" fill={body} />
+          <path className="c3-eyelid-line" d="M15 21 Q20 24 25 21" stroke="rgba(15,23,42,0.55)" strokeWidth="1.2" fill="none" />
           <path d="M60 14 Q66 25 60 36" stroke="rgba(0,0,0,0.15)" strokeWidth="2" fill="none" />
         </svg>
+        <span className="c3-zzz" aria-hidden="true">
+          <i>z</i>
+          <i>z</i>
+          <i>Z</i>
+        </span>
         {Array.from({ length: ice }, (_, i) => (
           <span key={i} className="c3-ice" style={{ left: `${8 + i * 15}%`, animationDelay: `${-i * 0.7}s` }} />
         ))}
